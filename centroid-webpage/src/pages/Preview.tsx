@@ -5,6 +5,7 @@ import FramePreview from '../components/FramePreview';
 import FrameStats from '../components/FrameStats';
 import SettingsPanel from '../components/SettingsPanel';
 import JobPanel from '../components/JobPanel';
+import type { Coordinate } from '../lib/centroid';
 import { dominantColors } from '../lib/palette';
 import { getPreviewHint, type PreviewStats } from '../lib/previewHint';
 import { settingsFromUrl } from '../lib/settings';
@@ -31,6 +32,8 @@ const Preview = () => {
   const [threshold, setThreshold] = useState(initial.threshold);
   const [stats, setStats] = useState<PreviewStats | null>(null);
   const [presets, setPresets] = useState<string[] | null>(null);
+  // the centroid the user clicked on the binarized frame as the ball, or null for the largest group
+  const [ballStart, setBallStart] = useState<Coordinate | null>(null);
 
   // useCallback so FramePreview doesn't see a new function on every render
   const handleFrameLoaded = useCallback((rgba: Uint8ClampedArray) => setPresets(dominantColors(rgba)), []);
@@ -60,6 +63,8 @@ const Preview = () => {
           color={color}
           threshold={threshold}
           onPickColor={setColor}
+          ballStart={ballStart}
+          onPickBall={setBallStart}
           onStats={setStats}
           onFrameLoaded={handleFrameLoaded}
         />
@@ -83,7 +88,7 @@ const Preview = () => {
           <FrameStats stats={stats} />
           <p className={`hint hint--${hint.kind}`}>{hint.text}</p>
           <div className="divider-top">
-            <JobPanel fileName={filename} color={color} threshold={threshold} />
+            <JobPanel fileName={filename} color={color} threshold={threshold} ballStart={ballStart} />
           </div>
         </aside>
       </div>

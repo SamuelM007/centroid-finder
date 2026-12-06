@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useJobStatus } from '../hooks/useJobStatus';
+import type { Coordinate } from '../lib/centroid';
 
 interface Props {
   /** The video to process. */
@@ -10,6 +11,8 @@ interface Props {
   color: string;
   /** Maximum color distance (0–441). */
   threshold: number;
+  /** The centroid picked as the ball in the first frame, or `null` if none was picked. */
+  ballStart?: Coordinate | null;
 }
 
 /**
@@ -20,7 +23,7 @@ interface Props {
  * when it's done, or an error message if it fails. The button is disabled while a job is
  * running, and can be used again once it finishes.
  */
-const JobPanel = ({ fileName, color, threshold }: Props) => {
+const JobPanel = ({ fileName, color, threshold, ballStart = null }: Props) => {
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -33,7 +36,7 @@ const JobPanel = ({ fileName, color, threshold }: Props) => {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      setJobId(await api.startProcessing(fileName, hex, threshold));
+      setJobId(await api.startProcessing(fileName, hex, threshold, ballStart));
     } catch (e: unknown) {
       setSubmitError(e instanceof Error ? e.message : 'Could not start processing');
     } finally {
@@ -46,6 +49,7 @@ const JobPanel = ({ fileName, color, threshold }: Props) => {
       <span className="muted small">Request</span>
       <code className="code-block">
         POST /api/process/{fileName}?targetColor={hex}&amp;threshold={threshold}
+        {ballStart && `&ballX=${ballStart.x}&ballY=${ballStart.y}`}
       </code>
       <button type="button" className="btn btn--primary btn--lg" onClick={submit} disabled={submitting || processing}>
         {submitting ? 'Starting…' : 'Process Video with These Settings'}

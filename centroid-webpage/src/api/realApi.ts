@@ -32,8 +32,13 @@ export const realApi: Api = {
     return (await res.json()) as Job;
   },
 
-  async startProcessing(fileName, targetColor, threshold) {
+  async startProcessing(fileName, targetColor, threshold, ballStart) {
     const params = new URLSearchParams({ targetColor, threshold: String(threshold) });
+    // the picked ball centroid is only sent when the user picked one
+    if (ballStart) {
+      params.set('ballX', String(ballStart.x));
+      params.set('ballY', String(ballStart.y));
+    }
     const res = await fetch(`/api/process/${enc(fileName)}?${params}`, { method: 'POST' });
     // the server sends {"jobId"} on success and {"error"} on failure
     const body = (await res.json().catch(() => ({}))) as { jobId?: string; error?: string };

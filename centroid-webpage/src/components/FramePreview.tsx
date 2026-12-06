@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { analyzeFrame } from '../lib/centroid';
+import { analyzeFrame, type Coordinate, type Group } from '../lib/centroid';
 import { paintBinary } from '../lib/drawing';
 import { averageColorAt, clickToPixel, readImagePixels } from '../lib/pixels';
 import type { PreviewStats } from '../lib/previewHint';
@@ -20,6 +20,10 @@ interface Props {
   onStats: (stats: PreviewStats) => void;
   /** Called once with the frame's pixels after it loads (used to pick the preset colors). */
   onFrameLoaded: (rgba: Uint8ClampedArray) => void;
+  /** The centroid picked as the ball, or `null` if none was picked. */
+  ballStart: Coordinate | null;
+  /** Called with the centroid of the group closest to where the user clicked the binarized frame. */
+  onPickBall: (centroid: Coordinate) => void;
 }
 
 /**
@@ -28,13 +32,16 @@ interface Props {
  * The binarized image is recalculated at full size whenever the color or threshold
  * changes, using the same logic as the Java processor (see `lib/centroid.ts`), and an
  * orange dot marks the centroid of the largest group. Clicking the first frame picks
- * the color under the cursor.
+ * the color under the cursor. Clicking the binarized frame picks the closest group's
+ * centroid as the ball, marked with a cyan ring.
  */
-const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, onFrameLoaded }: Props) => {
+const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, onFrameLoaded, ballStart, onPickBall }: Props) => {
   const [frame, setFrame] = useState<ImageData | null>(null);
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   const binaryRef = useRef<HTMLCanvasElement>(null);
+  // the groups from the last binarization, used to find the one the user clicks
+  const groupsRef = useRef<Group[]>([]);
 
   // When the thumbnail has loaded, read its pixels once
   const handleLoad = () => {
@@ -52,7 +59,8 @@ const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, on
     const raf = requestAnimationFrame(() => {
       const { width, height } = frame;
       const result = analyzeFrame(frame.data, width, height, color, threshold);
-      if (binaryRef.current) paintBinary(binaryRef.current, result.binary, result.largest);
+      groupsRef.current = result.groups;
+      if (binaryRef.current) paintBinary(binaryRef.current, result.binary, result.largest, ballStart);
       onStats({
         matchingPercent: (result.matchingPixels / (width * height)) * 100,
         groups: result.groups.length,
@@ -60,7 +68,7 @@ const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, on
       });
     });
     return () => cancelAnimationFrame(raf);
-  }, [frame, color, threshold, onStats]);
+  }, [frame, color, threshold, onStats, ballStart]);
 
   // Clicking the original frame picks the color under the cursor
   const pickColor = (e: MouseEvent<HTMLButtonElement>) => {
@@ -68,6 +76,22 @@ const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, on
     const { x, y } = clickToPixel(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect(), frame.width, frame.height);
     const hex = averageColorAt(frame, x, y);
     if (hex) onPickColor(hex);
+  };
+
+  // Clicking the binarized frame picks the centroid of the closest group as the ball
+  const pickBall = (e: MouseEvent<HTMLButtonElement>) => {
+    if (!frame) return;
+    const { x, y } = clickToPixel(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect(), frame.width, frame.height);
+    let closest: Coordinate | null = null;
+    let closestDistance = Infinity;
+    for (const group of groupsRef.current) {
+      const distance = Math.hypot(group.centroid.x - x, group.centroid.y - y);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closest = group.centroid;
+      }
+    }
+    if (closest) onPickBall(closest);
   };
 
   if (failed) {
@@ -87,8 +111,13 @@ const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, on
         <figcaption className="muted small">First frame · click it to pick a color</figcaption>
       </figure>
       <figure className="frame">
-        <canvas ref={binaryRef} className="frame__canvas" role="img" aria-label="Binarized frame: white pixels are close to the target color" />
-        <figcaption className="muted small">Binarized · white = within the threshold · dot = largest group's centroid</figcaption>
+        <button type="button" className="frame__pick" onClick={pickBall} disabled={!frame} aria-label="Pick the ball's centroid from the binarized frame">
+          <canvas ref={binaryRef} className="frame__canvas" role="img" aria-label="Binarized frame: white pixels are close to the target color" />
+        </button>
+        <figcaption className="muted small">
+          Binarized · white = within the threshold · dot = largest group's centroid · click a group to pick it as the ball
+          {ballStart && ` (ball: ${ballStart.x}, ${ballStart.y})`}
+        </figcaption>
       </figure>
     </div>
   );

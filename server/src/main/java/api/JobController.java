@@ -45,13 +45,17 @@ public JobController(JobRepository jobs) {
  * @param fileName    the name of a video file in the {@code videos/} folder
  * @param targetColor the color to track, as 6 hex digits like {@code FF0000} (any case)
  * @param threshold   the color distance threshold for binarizing, 0 to 441
+ * @param ballX       optional x of the ball's centroid in the first frame, picked in the frontend
+ * @param ballY       optional y of the ball's centroid in the first frame, picked in the frontend
  * @return 202 with {@code {"jobId": "..."}}, 400 if a param is missing or invalid,
  *         404 if the video doesn't exist, or 500 if the processor couldn't be started
  */
  @PostMapping("/api/process/{fileName}")
 public ResponseEntity<Map<String, String>> startProcess(@PathVariable String fileName,
                                            @RequestParam String targetColor,
-                                           @RequestParam Integer threshold) {
+                                           @RequestParam Integer threshold,
+                                           @RequestParam(required = false) Integer ballX,
+                                           @RequestParam(required = false) Integer ballY) {
     // validate everything before touching the file system or starting a process.
     // a bad value throws InvalidInputException, which ApiExceptionHandler turns into a 400
     String color = InputValidator.requireHexColor(targetColor);
@@ -63,13 +67,26 @@ public ResponseEntity<Map<String, String>> startProcess(@PathVariable String fil
     }
    // random unique id for this job, also used as the name of its output csv
    String jobId = UUID.randomUUID().toString();
-    // runs the processor jar as its own process:
-    // java -jar videoprocessor.jar <input video> <output csv> <target color> <threshold>
-    ProcessBuilder builder = new ProcessBuilder("java", "-jar", "../processor/target/videoprocessor.jar",
-        video.getPath(),
-        "metadata/" + jobId + ".csv",
-        color,
-        String.valueOf(checkedThreshold));
+    ProcessBuilder builder;
+    if (ballX != null && ballY != null) {
+        // a ball was picked, so run the soccer processor, which tracks the picked centroid:
+        // java -jar soccertracker.jar <input video> <output csv> <target color> <threshold> <ball x> <ball y>
+        builder = new ProcessBuilder("java", "-jar", "../soccer-track-process/target/soccertracker.jar",
+            video.getPath(),
+            "metadata/" + jobId + ".csv",
+            color,
+            String.valueOf(checkedThreshold),
+            String.valueOf(ballX),
+            String.valueOf(ballY));
+    } else {
+        // runs the processor jar as its own process:
+        // java -jar videoprocessor.jar <input video> <output csv> <target color> <threshold>
+        builder = new ProcessBuilder("java", "-jar", "../processor/target/videoprocessor.jar",
+            video.getPath(),
+            "metadata/" + jobId + ".csv",
+            color,
+            String.valueOf(checkedThreshold));
+    }
     // throw away the processor's console output so it doesn't fill up the server log
     builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
     builder.redirectError(ProcessBuilder.Redirect.DISCARD);

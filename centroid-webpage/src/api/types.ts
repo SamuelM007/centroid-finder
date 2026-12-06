@@ -42,10 +42,12 @@ export interface Api {
   /**
    * Starts processing a video with the given settings.
    * @param targetColor six hex digits without `#`
+   * @param ballStart the centroid the user picked as the ball in the first frame, sent as
+   *   `ballX` and `ballY`; leave it out (or `null`) to track the largest group
    * @returns the new job's ID
    * @throws Error with the server's message if the job couldn't be started
    */
-  startProcessing(fileName: string, targetColor: string, threshold: number): Promise<string>;
+  startProcessing(fileName: string, targetColor: string, threshold: number, ballStart?: { x: number; y: number } | null): Promise<string>;
   /** A job's current status, plus the CSV URL once it's done. */
   getJobStatus(jobId: string): Promise<JobStatusResponse>;
   /** The text of a finished job's CSV (`seconds,x,y` per frame). */

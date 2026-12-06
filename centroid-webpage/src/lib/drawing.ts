@@ -4,16 +4,21 @@ import { isMatch, rowIndexAt, type TrackRow } from './csv';
 /** Color of the centroid dot, on the preview and on the video overlay. */
 const DOT_FILL = '#F97316';
 
+/** Color of the ring around the centroid the user picked as the ball. */
+const BALL_RING = '#22D3EE';
+
 /**
  * Draws a black-and-white image onto a canvas at full size (white = `1`, black = `0`),
- * plus an orange dot at the largest group's centroid when there is one.
+ * plus an orange dot at the largest group's centroid when there is one, and a cyan ring
+ * around the centroid picked as the ball.
  * Resizes the canvas to match the image.
  *
  * @param canvas the canvas to draw on
  * @param binary the image from {@link binarize}
  * @param largest centroid to mark; `(-1, -1)` draws no dot
+ * @param ball centroid picked as the ball; `null` draws no ring
  */
-export function paintBinary(canvas: HTMLCanvasElement, binary: BinaryImage, largest: Coordinate) {
+export function paintBinary(canvas: HTMLCanvasElement, binary: BinaryImage, largest: Coordinate, ball: Coordinate | null = null) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const { width, height, pixels } = binary;
@@ -37,6 +42,14 @@ export function paintBinary(canvas: HTMLCanvasElement, binary: BinaryImage, larg
     ctx.fill();
     ctx.lineWidth = Math.max(2, width / 400);
     ctx.strokeStyle = '#18181B';
+    ctx.stroke();
+  }
+
+  if (ball) {
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, Math.max(12, width / 50), 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(3, width / 300);
+    ctx.strokeStyle = BALL_RING;
     ctx.stroke();
   }
 }
