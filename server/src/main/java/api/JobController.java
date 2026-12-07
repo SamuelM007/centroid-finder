@@ -63,9 +63,9 @@ public ResponseEntity<Map<String, String>> startProcess(@PathVariable String fil
     }
    // random unique id for this job, also used as the name of its output csv
    String jobId = UUID.randomUUID().toString();
-    // runs the processor jar as its own process:
-    // java -jar videoprocessor.jar <input video> <output csv> <target color> <threshold>
-    ProcessBuilder builder = new ProcessBuilder("java", "-jar", "../processor/target/videoprocessor.jar",
+    // runs the pool processor jar as its own process (the original processor plus the felt filter):
+    // java -jar pooltracker.jar <input video> <output csv> <target color> <threshold>
+    ProcessBuilder builder = new ProcessBuilder("java", "-jar", "../pool-track-process/target/pooltracker.jar",
         video.getPath(),
         "metadata/" + jobId + ".csv",
         color,
