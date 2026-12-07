@@ -4,10 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "start": "concurrently --kill-others --names server,web --prefix-colors green,cyan \"npm:server\" \"npm:dev\"",
+    "start": "concurrently --kill-others --names server,web --prefix-colors green,cyan \"npm:server\" \"npm:dev:wait\"",
     "server": "cd ../server && mvn spring-boot:run",
     "build:processor": "cd ../pool-track-process && mvn package",
     "dev": "vite",
+    "dev:wait": "node scripts/wait-for-server.js && vite",
     "dev:mock": "vite --mode mock",
     "build": "tsc -b && vite build",
     "lint": "eslint .",

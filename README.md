@@ -148,7 +148,7 @@ npm start
 
 Then open http://localhost:5173. Press Ctrl+C to stop both.
 
-You may see `http proxy error: /api/health` for a few seconds, because the frontend starts faster than the server. If it keeps appearing, the server isn't running.
+The frontend waits for the server, so it takes about 10 seconds to open. If you see `http proxy error` in the terminal, the server isn't running.
 
 ### Track a video
 
