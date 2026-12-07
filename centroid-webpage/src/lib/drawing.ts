@@ -61,6 +61,20 @@ function drawRing(ctx: CanvasRenderingContext2D, x: number, y: number, radius: n
   ctx.stroke();
 }
 
+/**
+ * Works out where a picture sits inside a box when it's fitted without stretching (CSS
+ * `object-fit: contain`, the default for `<video>`): one scale for both directions, centered,
+ * with equal bars on the sides or on the top and bottom.
+ */
+export function fitContain(boxW: number, boxH: number, contentW: number, contentH: number) {
+  const scale = Math.min(boxW / contentW, boxH / contentH);
+  return {
+    scale,
+    offsetX: (boxW - contentW * scale) / 2,
+    offsetY: (boxH - contentH * scale) / 2,
+  };
+}
+
 // Draws the whole tracked path, plus a dot (or a see-through ring, if hollow) at the centroid for the video's current time,
 // on a canvas laid over the video. CSV coordinates are in video pixels, so they are
 // scaled to the size the video is shown at.
@@ -80,8 +94,11 @@ export function drawTrack(canvas: HTMLCanvasElement, video: HTMLVideoElement, ro
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
 
-  const sx = cw / video.videoWidth;
-  const sy = ch / video.videoHeight;
+  // if the video has bars beside it, start drawing where the picture starts
+  const { scale, offsetX, offsetY } = fitContain(cw, ch, video.videoWidth, video.videoHeight);
+  ctx.translate(offsetX, offsetY);
+  const sx = scale;
+  const sy = scale;
 
   // the path, one line per run of frames where the object was found
   ctx.strokeStyle = 'rgba(253, 186, 116, 0.75)';
