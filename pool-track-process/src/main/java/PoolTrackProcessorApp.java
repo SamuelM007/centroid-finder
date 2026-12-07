@@ -16,8 +16,9 @@ import javax.imageio.ImageIO;
  * 3. A target hex color in the format RRGGBB (for example, "F0FBC6" for the cue ball).
  * 4. An integer threshold for binarization.
  *
- * For each frame, a CSV row "seconds,x,y" is written with the centroid of the largest group
- * on the felt, or "seconds,-1,-1" if no group is found.
+ * For each frame, a CSV row "seconds,x,y,side" is written with the centroid of the largest group
+ * on the felt, or "seconds,-1,-1,UNKNOWN" if no group is found. The side is TOP or BOTTOM, the
+ * half of the table the centroid is in (split at the middle pockets, see TableHalves).
  * Like VideoProcessorApp, centroids that jump more than 50 pixels are written as -1,-1, but if
  * that keeps happening for more than 15 frames in a row, the new position is accepted.
  * The first frame (after the felt filter) is also saved as "firstFrameBinarized.png".
@@ -63,12 +64,16 @@ public class PoolTrackProcessorApp {
         try (VideoFrameReader reader = new VideoFrameReader(inputPath);
              PrintWriter writer = new PrintWriter(outputCsv)) {
             int frameCount = 0;
+            TableHalves tableHalves = null;
             TimestampedFrame frame;
             while ((frame = reader.nextFrame()) != null) {
                 BufferedImage image = frame.image();
                 double seconds = frame.seconds();
 
                 if (frameCount == 0) {
+                    // The camera doesn't move, so the middle of the table is found once
+                    tableHalves = new TableHalves(image);
+
                     int[][] binaryArray = FeltFilter.keepOnlyFelt(image, binarizer.toBinaryArray(image));
                     BufferedImage binaryImage = binarizer.toBufferedImage(binaryArray);
 
@@ -92,7 +97,7 @@ public class PoolTrackProcessorApp {
                     anomaliesInARow = 0;
                 }
 
-                writer.println(seconds + "," + centroid.x() + "," + centroid.y());
+                writer.println(seconds + "," + centroid.x() + "," + centroid.y() + "," + tableHalves.sideOf(centroid));
 
                 frameCount++;
             }
