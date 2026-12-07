@@ -643,6 +643,7 @@
 }
 
 .frame__pick img,
+.frame__pick video,
 .frame__canvas {
   display: block;
   width: 100%;
@@ -654,6 +655,24 @@
   background: #000;
   /* keeps the box the same shape as the frame before the first render */
   aspect-ratio: auto 816 / 720;
+}
+
+.frame__pick .frame__hidden {
+  display: none;
+}
+
+.preview-player {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.preview-player .btn {
+  min-width: 110px;
+}
+
+.preview-player .mono {
+  white-space: nowrap;
 }
 
 .stats-list {
@@ -701,6 +720,20 @@
   animation: slide 1.4s ease-in-out infinite;
 }
 
+/* the real progress is known, so the bar fills up instead of sliding */
+.progress__bar--known {
+  animation: none;
+  transition: width 0.5s ease;
+}
+
+.processing .progress-block {
+  width: min(100%, 520px);
+}
+
+.table .progress-block {
+  min-width: 170px;
+}
+
 @keyframes slide {
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }
@@ -715,18 +748,30 @@
   background: #18181b;
 }
 
+/* The frame shrinks to the video's size and is centered, so the overlay canvas
+   (which fills the frame) lines up with the picture */
 .player__frame {
   position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
 }
 
+/* Keep the video's own shape: as wide as fits, but never taller than 70% of the window */
 .player video {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
+  /* until the video loads, browsers use a tiny 300x150 box; keep it a usable size */
+  min-width: min(100%, 480px);
   height: auto;
   max-height: 70vh;
-  /* 16:9 until the video's real size is known */
-  aspect-ratio: auto 16 / 9;
   background: #000;
+}
+
+.live {
+  max-width: min(100%, 860px);
+  text-align: left;
 }
 
 .player__error {
@@ -806,21 +851,7 @@
   max-width: 520px;
 }
 
-.spinner {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: 6px solid var(--subtle);
-  border-top-color: var(--accent);
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .spinner,
   .progress__bar {
     animation-duration: 4s;
   }
@@ -942,6 +973,21 @@
 .chart__y { fill: none; stroke: var(--blue); stroke-width: 2.5; stroke-dasharray: 6 5; stroke-linejoin: round; }
 .chart__now { stroke: var(--text); stroke-width: 1; }
 
+/* ---------- Pop-ups ---------- */
+
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.dialog__buttons {
+  justify-content: flex-end;
+}
+
 /* ---------- Tables ---------- */
 
 .table-wrap {
@@ -980,12 +1026,25 @@
 
 .table__action {
   text-align: right;
+  white-space: nowrap;
 }
 
-.table__action a {
+.table__action a,
+.table__delete {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 8px;
   font-weight: 500;
+}
+
+.table__delete {
+  margin-left: 8px;
+  border: 0;
+  background: none;
+  color: var(--error-link);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
 }

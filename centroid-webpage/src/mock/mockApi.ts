@@ -1,4 +1,4 @@
-import type { Api, Job } from '../api/types';
+import type { Api, Job, JobProgress } from '../api/types';
 import { mockJobs } from './jobs';
 import { mockVideoList, MOCK_RESULT_URL, MOCK_THUMBNAIL_URL, MOCK_VIDEO_URL } from './videos';
 
@@ -28,6 +28,24 @@ export function resetMockJobs() {
   jobs = mockJobs.map((j) => ({ ...j }));
 }
 
+/** When each running mock job started, in milliseconds. */
+const startTimes = new Map<string, number>();
+
+/** How far along a mock job is, or `undefined` if it isn't running. */
+function progressOf(job: Job): JobProgress | undefined {
+  const started = startTimes.get(job.id);
+  if (job.status !== 'processing' || started === undefined) return undefined;
+  const elapsed = Date.now() - started;
+  return {
+    percent: Math.min(99, Math.floor((elapsed / MOCK_PROCESSING_MS) * 100)),
+    secondsRemaining: Math.max(1, Math.ceil((MOCK_PROCESSING_MS - elapsed) / 1000)),
+    jobsRunning: jobs.filter((j) => j.status === 'processing').length,
+  };
+}
+
+/** A copy of a job, with its progress. */
+const copyJob = (job: Job): Job => ({ ...job, progress: progressOf(job) });
+
 const findJob = (id: string) => jobs.find((j) => j.id === id);
 
 /**
@@ -37,11 +55,11 @@ const findJob = (id: string) => jobs.find((j) => j.id === id);
 export const mockApi: Api = {
   getVideos: () => delay([...mockVideoList]),
 
-  getJobs: () => delay(jobs.map((j) => ({ ...j }))),
+  getJobs: () => delay(jobs.map(copyJob)),
 
   getJob: (jobId) => {
     const job = findJob(jobId);
-    return delay(job ? { ...job } : null);
+    return delay(job ? copyJob(job) : null);
   },
 
   async startProcessing(fileName, targetColor, threshold) {
@@ -55,6 +73,7 @@ export const mockApi: Api = {
       createdAt: nowUtc(),
     };
     jobs = [job, ...jobs];
+    startTimes.set(job.id, Date.now());
     setTimeout(() => {
       job.status = 'done';
     }, MOCK_PROCESSING_MS);
@@ -66,7 +85,16 @@ export const mockApi: Api = {
     if (!job) throw new Error('Job ID not found');
     if (job.status === 'done') return delay({ status: 'done' as const, result: MOCK_RESULT_URL });
     if (job.status === 'error') return delay({ status: 'error' as const, error: 'Error processing video' });
-    return delay({ status: 'processing' as const });
+    return delay({ status: 'processing' as const, progress: progressOf(job) });
+  },
+
+  async getLiveRows(jobId, from) {
+    const job = findJob(jobId);
+    if (!job) throw new Error('Job ID not found');
+    const csv = await (await fetch(MOCK_RESULT_URL)).text();
+    const end = Math.floor((csv.length * (progressOf(job)?.percent ?? 100)) / 100);
+    // only whole rows, like the server
+    return delay(csv.slice(from, csv.lastIndexOf('\n', end) + 1));
   },
 
   async getResultCsv(jobId) {
@@ -74,6 +102,11 @@ export const mockApi: Api = {
     if (!job || job.status !== 'done') throw new Error('Result not available for this job');
     const res = await fetch(MOCK_RESULT_URL);
     return res.text();
+  },
+
+  async deleteJob(jobId) {
+    await delay(null);
+    jobs = jobs.filter((j) => j.id !== jobId);
   },
 
   checkHealth: () => delay(true),

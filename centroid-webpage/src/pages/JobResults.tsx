@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useJob } from '../hooks/useJob';
 import { useTrackCsv } from '../hooks/useTrackCsv';
 import { previewUrl } from '../lib/settings';
 import JobHeader from '../components/JobHeader';
 import JobStepper from '../components/JobStepper';
+import LiveView from '../components/LiveView';
+import ProgressBar from '../components/ProgressBar';
 import TrackedVideo, { type VideoInfo } from '../components/TrackedVideo';
 import ResultSummary from '../components/ResultSummary';
 import PositionChartCard from '../components/PositionChartCard';
@@ -14,7 +16,8 @@ import CsvPreview from '../components/CsvPreview';
 /**
  * The results page at `/jobs/:jobId`.
  *
- * While the job runs, shows its progress (and keeps checking it with {@link useJob}).
+ * While the job runs, shows its progress and time left (and keeps checking it with {@link useJob}),
+ * with an optional live view of the frames being processed.
  * When it's done, loads the CSV with {@link useTrackCsv} and shows the video with the
  * tracked path drawn over it, a summary with a download link, a position chart and a
  * CSV preview. If it failed, shows the error with a "Try again" link. Also handles a
@@ -22,11 +25,14 @@ import CsvPreview from '../components/CsvPreview';
  */
 const JobResults = () => {
   const { jobId = '' } = useParams<{ jobId: string }>();
+  const [searchParams] = useSearchParams();
   const { job, notFound, connectionLost } = useJob(jobId);
   const { rows, failed: csvFailed } = useTrackCsv(jobId, job?.status === 'done');
 
   // the video and the chart share the playback time, so it lives here
   const [time, setTime] = useState(0);
+  // "Watch live" on the preview page links here with ?live
+  const [live, setLive] = useState(searchParams.has('live'));
   const [video, setVideo] = useState<VideoInfo | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -78,8 +84,12 @@ const JobResults = () => {
 
       {job.status === 'processing' && (
         <section className="card processing">
-          <span className="spinner" aria-hidden="true" />
           <h2>Tracking the centroid in every frame…</h2>
+          <ProgressBar progress={job.progress} />
+          <button type="button" className="btn btn--secondary" onClick={() => setLive(!live)}>
+            {live ? 'Hide live view' : 'Watch live'}
+          </button>
+          {live && <LiveView key={job.id} jobId={job.id} src={api.videoUrl(job.fileName)} />}
           <p className="muted">
             This page checks the job every 2 seconds. You can leave and come back. The job keeps running and its status is saved.
           </p>

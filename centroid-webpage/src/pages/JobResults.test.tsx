@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import JobResults from './JobResults';
@@ -48,6 +49,15 @@ describe('Job results page', () => {
     mockFetch({ [`GET /api/jobs/${job.id}`]: () => ({ ...job, status: 'processing' }) });
     renderAt(job.id);
     expect(await screen.findByText('Tracking the centroid in every frame…')).toBeInTheDocument();
+  });
+
+  it('can show and hide the live view while the job is running', async () => {
+    mockFetch({ [`GET /api/jobs/${job.id}`]: () => ({ ...job, status: 'processing' }), [`GET /api/process/${job.id}/rows`]: () => '' });
+    renderAt(job.id);
+    await userEvent.click(await screen.findByRole('button', { name: 'Watch live' }));
+    expect(screen.getByRole('group', { name: 'Live view' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide live view' }));
+    expect(screen.queryByRole('group', { name: 'Live view' })).not.toBeInTheDocument();
   });
 
   it('shows the error state with a Try again link', async () => {

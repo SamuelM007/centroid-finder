@@ -43,10 +43,24 @@ export const realApi: Api = {
 
   getJobStatus: (jobId) => getJson<JobStatusResponse>(`/api/process/${enc(jobId)}/status`),
 
+  async getLiveRows(jobId, from) {
+    const res = await fetch(`/api/process/${enc(jobId)}/rows?from=${from}`);
+    if (!res.ok) throw new Error(`Live rows returned ${res.status}`);
+    return res.text();
+  },
+
   async getResultCsv(jobId) {
     const res = await fetch(`/api/result/${enc(jobId)}`);
     if (!res.ok) throw new Error(`Result returned ${res.status}`);
     return res.text();
+  },
+
+  async deleteJob(jobId) {
+    const res = await fetch(`/api/jobs/${enc(jobId)}`, { method: 'DELETE' });
+    // 404 = already deleted (maybe in another tab), which is what the user wanted
+    if (res.ok || res.status === 404) return;
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? `Server returned ${res.status}`);
   },
 
   async checkHealth() {

@@ -21,7 +21,10 @@ describe('mock API', () => {
 
   it('runs a job: processing first, then done with a CSV URL', async () => {
     const jobId = await run(mockApi.startProcessing('ensantina.mp4', '660005', 67));
-    expect(await run(mockApi.getJobStatus(jobId))).toEqual({ status: 'processing' });
+    expect(await run(mockApi.getJobStatus(jobId))).toEqual({
+      status: 'processing',
+      progress: { percent: expect.any(Number), secondsRemaining: expect.any(Number), jobsRunning: 1 },
+    });
 
     await vi.advanceTimersByTimeAsync(MOCK_PROCESSING_MS);
     const status = await run(mockApi.getJobStatus(jobId));

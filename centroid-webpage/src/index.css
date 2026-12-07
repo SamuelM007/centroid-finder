@@ -32,6 +32,7 @@
   --error-dot: #dc2626;
   --error-border: #fecaca;
   --error-text: #7f1d1d;
+  --error-link: #b91c1c; /* Delete links */
   --warn-bg: #fff7ed;
   --none-bg: #f1f1ee;
   --none-dot: #a1a1aa;
@@ -81,6 +82,7 @@
   --error-dot: #f87171;
   --error-border: #8f3030;
   --error-text: #fee2e2;
+  --error-link: #fca5a5;
   --warn-bg: #553a08;
   --none-bg: #15523f;
   --none-dot: #9dbbad;

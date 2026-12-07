@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import DeleteJobDialog from '../components/DeleteJobDialog';
+import ProgressBar from '../components/ProgressBar';
 import StatusPill from '../components/StatusPill';
 import StatusFilter, { type StatusFilterValue } from '../components/StatusFilter';
 import ColorChip from '../components/ColorChip';
@@ -7,8 +9,8 @@ import { withData, type WithDataProps } from '../hoc/withData';
 import { api, type Job } from '../api';
 import { formatStarted } from '../lib/format';
 
-/** One row of the Jobs table, with a link to the job's results page. */
-const JobRow = ({ job }: { job: Job }) => (
+/** One row of the Jobs table (with a progress bar while it's processing) with a link to its results page and a Delete button. */
+const JobRow = ({ job, onDelete }: { job: Job; onDelete: () => void }) => (
   <tr>
     <td className="mono">{job.id.slice(0, 8)}</td>
     <td className="strong">{job.fileName}</td>
@@ -17,13 +19,16 @@ const JobRow = ({ job }: { job: Job }) => (
     </td>
     <td className="mono">{job.threshold}</td>
     <td>
-      <StatusPill status={job.status} />
+      {job.status === 'processing' ? <ProgressBar progress={job.progress} compact /> : <StatusPill status={job.status} />}
     </td>
     <td className="muted">{formatStarted(job.createdAt)}</td>
     <td className="table__action">
       <Link to={`/jobs/${encodeURIComponent(job.id)}`} aria-label={`View job ${job.id.slice(0, 8)}`}>
         View
       </Link>
+      <button type="button" className="table__delete" onClick={onDelete} aria-label={`Delete job ${job.id.slice(0, 8)}`}>
+        Delete
+      </button>
     </td>
   </tr>
 );
@@ -32,7 +37,8 @@ const JobRow = ({ job }: { job: Job }) => (
  * The status filter and the table of jobs. `data` (every job, newest first) comes from
  * the withData HOC. Shows a message instead when there are no jobs yet.
  */
-function JobsTable({ data: jobs }: WithDataProps<Job[]>) {
+function JobsTable({ data: jobs, reload }: WithDataProps<Job[]>) {
+  const [toDelete, setToDelete] = useState<Job | null>(null);
   const [filter, setFilter] = useState<StatusFilterValue>('all');
 
   if (jobs.length === 0) {
@@ -65,7 +71,7 @@ function JobsTable({ data: jobs }: WithDataProps<Job[]>) {
           </thead>
           <tbody>
             {shown.map((job) => (
-              <JobRow key={job.id} job={job} />
+              <JobRow key={job.id} job={job} onDelete={() => setToDelete(job)} />
             ))}
             {shown.length === 0 && (
               <tr>
@@ -77,6 +83,16 @@ function JobsTable({ data: jobs }: WithDataProps<Job[]>) {
           </tbody>
         </table>
       </div>
+      {toDelete && (
+        <DeleteJobDialog
+          job={toDelete}
+          onCancel={() => setToDelete(null)}
+          onDeleted={() => {
+            setToDelete(null);
+            reload();
+          }}
+        />
+      )}
     </>
   );
 }

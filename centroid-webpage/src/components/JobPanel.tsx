@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useJobStatus } from '../hooks/useJobStatus';
+import ProgressBar from './ProgressBar';
 
 interface Props {
   /** The video to process. */
@@ -16,7 +17,7 @@ interface Props {
  * The "Process Video with These Settings" button, plus the status of the job it starts.
  *
  * Clicking the button sends `POST /api/process/{fileName}`, then follows the new job with
- * {@link useJobStatus}: a progress bar while it runs, Download CSV and View results links
+ * {@link useJobStatus}: a progress bar with the time left and a Watch live link while it runs, Download CSV and View results links
  * when it's done, or an error message if it fails. The button is disabled while a job is
  * running, and can be used again once it finishes.
  */
@@ -67,10 +68,10 @@ const JobPanel = ({ fileName, color, threshold }: Props) => {
                 <span className="strong">Processing…</span>
                 <span className="mono muted small">job {jobId.slice(0, 8)}</span>
               </div>
-              <div className="progress" role="progressbar" aria-label="Processing video">
-                <div className="progress__bar" />
-              </div>
-              <p className="muted small">Checking every 2 seconds. Long videos can take several minutes.</p>
+              <ProgressBar progress={status?.progress} />
+              <Link to={`/jobs/${encodeURIComponent(jobId)}?live`} className="btn btn--secondary">
+                Watch live
+              </Link>
             </>
           )}
 

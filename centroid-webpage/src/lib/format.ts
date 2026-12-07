@@ -36,3 +36,15 @@ export function formatDuration(seconds: number): string {
   const s = Math.floor(seconds % 60);
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+
+/**
+ * Formats a job's estimated time left. Rounded, because it's only an estimate.
+ * @example formatTimeLeft(95) // "About 2 min left"
+ */
+export function formatTimeLeft(seconds: number): string {
+  if (seconds < 10) return 'A few seconds left';
+  if (seconds < 55) return `About ${Math.ceil(seconds / 5) * 5} sec left`;
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `About ${minutes} min left`;
+  return `About ${Math.floor(minutes / 60)} hr ${minutes % 60} min left`;
+}

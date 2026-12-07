@@ -2,7 +2,7 @@ import { realApi } from './realApi';
 import { mockApi } from '../mock/mockApi';
 import type { Api } from './types';
 
-export type { Api, Job, JobStatus, JobStatusResponse } from './types';
+export type { Api, Job, JobProgress, JobStatus, JobStatusResponse } from './types';
 
 /**
  * True when the app runs on mock data instead of the backend.

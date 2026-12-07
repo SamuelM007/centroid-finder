@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, formatStarted, parseServerDate } from './format';
+import { formatDuration, formatStarted, formatTimeLeft, parseServerDate } from './format';
 
 describe('parseServerDate', () => {
   it('reads SQLite timestamps as UTC', () => {
@@ -35,5 +35,15 @@ describe('formatDuration', () => {
   it('shows a dash for invalid values', () => {
     expect(formatDuration(NaN)).toBe('–');
     expect(formatDuration(-1)).toBe('–');
+  });
+});
+
+describe('formatTimeLeft', () => {
+  it('rounds to seconds, minutes or hours', () => {
+    expect(formatTimeLeft(3)).toBe('A few seconds left');
+    expect(formatTimeLeft(32)).toBe('About 35 sec left');
+    expect(formatTimeLeft(58)).toBe('About 1 min left');
+    expect(formatTimeLeft(400)).toBe('About 7 min left');
+    expect(formatTimeLeft(3900)).toBe('About 1 hr 5 min left');
   });
 });
