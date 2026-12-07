@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { analyzeFrame } from '../lib/centroid';
+import { analyzePoolFrame } from '../lib/felt';
 import { paintBinary } from '../lib/drawing';
 import { averageColorAt, clickToPixel, readImagePixels } from '../lib/pixels';
 import type { PreviewStats } from '../lib/previewHint';
@@ -26,8 +26,9 @@ interface Props {
  * Shows the video's first frame next to its binarized (black-and-white) version.
  *
  * The binarized image is recalculated at full size whenever the color or threshold
- * changes, using the same logic as the Java processor (see `lib/centroid.ts`), and an
- * orange dot marks the centroid of the largest group. Clicking the first frame picks
+ * changes, using the same logic as the pool processor (see `lib/felt.ts`): only matching
+ * pixels on the table's felt are kept, so the scoreboard, logos and pockets don't show up.
+ * An orange dot marks the centroid of the largest group. Clicking the first frame picks
  * the color under the cursor.
  */
 const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, onFrameLoaded }: Props) => {
@@ -51,7 +52,7 @@ const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, on
     if (!frame) return;
     const raf = requestAnimationFrame(() => {
       const { width, height } = frame;
-      const result = analyzeFrame(frame.data, width, height, color, threshold);
+      const result = analyzePoolFrame(frame.data, width, height, color, threshold);
       if (binaryRef.current) paintBinary(binaryRef.current, result.binary, result.largest);
       onStats({
         matchingPercent: (result.matchingPixels / (width * height)) * 100,
@@ -88,7 +89,7 @@ const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, on
       </figure>
       <figure className="frame">
         <canvas ref={binaryRef} className="frame__canvas" role="img" aria-label="Binarized frame: white pixels are close to the target color" />
-        <figcaption className="muted small">Binarized · white = within the threshold · dot = largest group's centroid</figcaption>
+        <figcaption className="muted small">Binarized, felt only · white = within the threshold and on the table · dot = largest group's centroid</figcaption>
       </figure>
     </div>
   );
