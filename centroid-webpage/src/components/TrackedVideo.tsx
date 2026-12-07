@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useTheme } from '../hooks/useTheme';
 import { drawTrack } from '../lib/drawing';
 import { isMatch, matchedSegments, rowIndexAt, type TrackRow } from '../lib/csv';
 
@@ -30,12 +31,13 @@ interface Props {
 /**
  * The results page's video, with the whole tracked path and a dot at the current
  * centroid drawn on a canvas laid over it, plus a readout of the current time and
- * position underneath. If the video can't be loaded, shows a message instead; the chart
+ * position underneath. In the pool theme the dot is a hollow ring, so the ball shows inside it. If the video can't be loaded, shows a message instead; the chart
  * and CSV still work without it.
  */
 const TrackedVideo = ({ src, rows, time, videoRef, onTimeChange, onLoaded }: Props) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
+  const hollow = useTheme() === 'pool';
   const segments = useMemo(() => matchedSegments(rows), [rows]);
 
   // Redraw on every animation frame so the dot follows the video smoothly while it plays
@@ -44,12 +46,12 @@ const TrackedVideo = ({ src, rows, time, videoRef, onTimeChange, onLoaded }: Pro
     const loop = () => {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (video && canvas) drawTrack(canvas, video, rows, segments);
+      if (video && canvas) drawTrack(canvas, video, rows, segments, hollow);
       raf = requestAnimationFrame(loop);
     };
     loop();
     return () => cancelAnimationFrame(raf);
-  }, [rows, segments, videoRef]);
+  }, [rows, segments, videoRef, hollow]);
 
   const index = rowIndexAt(rows, time);
   const row = index >= 0 ? rows[index] : null;

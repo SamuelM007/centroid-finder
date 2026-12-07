@@ -4,16 +4,20 @@ import { isMatch, rowIndexAt, type TrackRow } from './csv';
 /** Color of the centroid dot, on the preview and on the video overlay. */
 const DOT_FILL = '#F97316';
 
+/** Size of the hollow ring on the video, in screen pixels. Wide enough to fit around a ball. */
+const RING_RADIUS = 12;
+
 /**
  * Draws a black-and-white image onto a canvas at full size (white = `1`, black = `0`),
- * plus an orange dot at the largest group's centroid when there is one.
+ * plus an orange dot (or ring) at the largest group's centroid when there is one.
  * Resizes the canvas to match the image.
  *
  * @param canvas the canvas to draw on
  * @param binary the image from {@link binarize}
  * @param largest centroid to mark; `(-1, -1)` draws no dot
+ * @param hollow draw a see-through ring instead of a solid dot
  */
-export function paintBinary(canvas: HTMLCanvasElement, binary: BinaryImage, largest: Coordinate) {
+export function paintBinary(canvas: HTMLCanvasElement, binary: BinaryImage, largest: Coordinate, hollow = false) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const { width, height, pixels } = binary;
@@ -31,8 +35,13 @@ export function paintBinary(canvas: HTMLCanvasElement, binary: BinaryImage, larg
   ctx.putImageData(out, 0, 0);
 
   if (largest.x !== -1) {
+    const radius = Math.max(6, width / 80);
+    if (hollow) {
+      drawRing(ctx, largest.x, largest.y, radius, Math.max(3, width / 300));
+      return;
+    }
     ctx.beginPath();
-    ctx.arc(largest.x, largest.y, Math.max(6, width / 80), 0, Math.PI * 2);
+    ctx.arc(largest.x, largest.y, radius, 0, Math.PI * 2);
     ctx.fillStyle = DOT_FILL;
     ctx.fill();
     ctx.lineWidth = Math.max(2, width / 400);
@@ -41,10 +50,21 @@ export function paintBinary(canvas: HTMLCanvasElement, binary: BinaryImage, larg
   }
 }
 
-// Draws the whole tracked path, plus a dot at the centroid for the video's current time,
+/**
+ * Draws an orange ring with nothing inside it, so the object it marks stays visible.
+ */
+function drawRing(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, lineWidth: number) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = DOT_FILL;
+  ctx.stroke();
+}
+
+// Draws the whole tracked path, plus a dot (or a see-through ring, if hollow) at the centroid for the video's current time,
 // on a canvas laid over the video. CSV coordinates are in video pixels, so they are
 // scaled to the size the video is shown at.
-export function drawTrack(canvas: HTMLCanvasElement, video: HTMLVideoElement, rows: TrackRow[], segments: TrackRow[][]) {
+export function drawTrack(canvas: HTMLCanvasElement, video: HTMLVideoElement, rows: TrackRow[], segments: TrackRow[][], hollow = false) {
   if (!video.videoWidth) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -77,6 +97,17 @@ export function drawTrack(canvas: HTMLCanvasElement, video: HTMLVideoElement, ro
   const idx = rowIndexAt(rows, video.currentTime);
   const row = idx >= 0 ? rows[idx] : null;
   if (row && isMatch(row)) {
+    if (hollow) {
+      // erase the path inside the ring, so only the video shows through
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(row.x * sx, row.y * sy, RING_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawRing(ctx, row.x * sx, row.y * sy, RING_RADIUS, 3);
+      return;
+    }
     ctx.beginPath();
     ctx.arc(row.x * sx, row.y * sy, 8, 0, Math.PI * 2);
     ctx.fillStyle = DOT_FILL;

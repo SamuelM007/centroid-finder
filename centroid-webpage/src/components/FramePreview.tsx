@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useTheme } from '../hooks/useTheme';
 import { analyzePoolFrame } from '../lib/felt';
 import { paintBinary } from '../lib/drawing';
 import { averageColorAt, clickToPixel, readImagePixels } from '../lib/pixels';
@@ -28,12 +29,13 @@ interface Props {
  * The binarized image is recalculated at full size whenever the color or threshold
  * changes, using the same logic as the pool processor (see `lib/felt.ts`): only matching
  * pixels on the table's felt are kept, so the scoreboard, logos and pockets don't show up.
- * An orange dot marks the centroid of the largest group. Clicking the first frame picks
+ * An orange dot (a hollow ring in the pool theme) marks the centroid of the largest group. Clicking the first frame picks
  * the color under the cursor.
  */
 const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, onFrameLoaded }: Props) => {
   const [frame, setFrame] = useState<ImageData | null>(null);
   const [failed, setFailed] = useState(false);
+  const hollow = useTheme() === 'pool';
   const imgRef = useRef<HTMLImageElement>(null);
   const binaryRef = useRef<HTMLCanvasElement>(null);
 
@@ -46,14 +48,14 @@ const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, on
     onFrameLoaded(pixels.data);
   };
 
-  // Re-run the binarization whenever the frame, color or threshold changes.
+  // Re-run the binarization whenever the frame, color, threshold or dot style changes.
   // requestAnimationFrame keeps dragging the slider smooth: at most one run per screen refresh.
   useEffect(() => {
     if (!frame) return;
     const raf = requestAnimationFrame(() => {
       const { width, height } = frame;
       const result = analyzePoolFrame(frame.data, width, height, color, threshold);
-      if (binaryRef.current) paintBinary(binaryRef.current, result.binary, result.largest);
+      if (binaryRef.current) paintBinary(binaryRef.current, result.binary, result.largest, hollow);
       onStats({
         matchingPercent: (result.matchingPixels / (width * height)) * 100,
         groups: result.groups.length,
@@ -61,7 +63,7 @@ const FramePreview = ({ thumbnailUrl, color, threshold, onPickColor, onStats, on
       });
     });
     return () => cancelAnimationFrame(raf);
-  }, [frame, color, threshold, onStats]);
+  }, [frame, color, threshold, hollow, onStats]);
 
   // Clicking the original frame picks the color under the cursor
   const pickColor = (e: MouseEvent<HTMLButtonElement>) => {
