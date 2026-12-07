@@ -12,7 +12,7 @@ Poal Tracker:
 
 Easy: Track what side the cue ball is on. Track the percantage of each side
 
-Goal: Track how many times the cuq ball hit a pool ball
+Goal: Track how many times the cue ball hit a pool ball
 
 Stretch: Be able to track even with cuts to other camera angles that don't show the cue ball.
 

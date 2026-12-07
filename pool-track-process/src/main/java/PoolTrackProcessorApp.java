@@ -16,9 +16,10 @@ import javax.imageio.ImageIO;
  * 3. A target hex color in the format RRGGBB (for example, "F0FBC6" for the cue ball).
  * 4. An integer threshold for binarization.
  *
- * For each frame, a CSV row "seconds,x,y,side" is written with the centroid of the largest group
- * on the felt, or "seconds,-1,-1,UNKNOWN" if no group is found. The side is TOP or BOTTOM, the
- * half of the table the centroid is in (split at the middle pockets, see TableHalves).
+ * For each frame, a CSV row "seconds,x,y,side,hits" is written with the centroid of the largest
+ * group on the felt, or "seconds,-1,-1,UNKNOWN,hits" if no group is found. The side is TOP or
+ * BOTTOM, the half of the table the centroid is in (split at the middle pockets, see TableHalves).
+ * Hits is how many times the cue ball has hit another ball so far (see CollisionCounter).
  * Like VideoProcessorApp, centroids that jump more than 50 pixels are written as -1,-1, but if
  * that keeps happening for more than 15 frames in a row, the new position is accepted.
  * The first frame (after the felt filter) is also saved as "firstFrameBinarized.png".
@@ -65,15 +66,19 @@ public class PoolTrackProcessorApp {
              PrintWriter writer = new PrintWriter(outputCsv)) {
             int frameCount = 0;
             TableHalves tableHalves = null;
+            CollisionCounter collisionCounter = null;
             TimestampedFrame frame;
             while ((frame = reader.nextFrame()) != null) {
                 BufferedImage image = frame.image();
                 double seconds = frame.seconds();
 
-                if (frameCount == 0) {
-                    // The camera doesn't move, so the middle of the table is found once
+                // The camera doesn't move, so the table is measured once, from the first frame
+                if (tableHalves == null || collisionCounter == null) {
                     tableHalves = new TableHalves(image);
+                    collisionCounter = new CollisionCounter(image, distanceFinder, targetColor, threshold);
+                }
 
+                if (frameCount == 0) {
                     int[][] binaryArray = FeltFilter.keepOnlyFelt(image, binarizer.toBinaryArray(image));
                     BufferedImage binaryImage = binarizer.toBufferedImage(binaryArray);
 
@@ -97,7 +102,9 @@ public class PoolTrackProcessorApp {
                     anomaliesInARow = 0;
                 }
 
-                writer.println(seconds + "," + centroid.x() + "," + centroid.y() + "," + tableHalves.sideOf(centroid));
+                int hits = collisionCounter.update(image, centroid);
+
+                writer.println(seconds + "," + centroid.x() + "," + centroid.y() + "," + tableHalves.sideOf(centroid) + "," + hits);
 
                 frameCount++;
             }

@@ -1,6 +1,8 @@
 /**
  * @file Reading and summarizing the processor's output CSV.
  * The processor writes one `seconds,x,y` row per frame, with `-1,-1` when nothing matched.
+ * The pool processor adds a fourth column, `TOP`, `BOTTOM` or `UNKNOWN`: the half of the table the ball is in,
+ * and a fifth: how many times the cue ball has hit another ball so far.
  */
 
 /** One frame of the tracking result. */
@@ -11,6 +13,10 @@ export interface TrackRow {
   x: number;
   /** Centroid y in video pixels, or -1 when nothing matched. */
   y: number;
+  /** Half of the table the ball is in (`TOP`, `BOTTOM` or `UNKNOWN`). Only in the pool processor's CSV. */
+  side?: string;
+  /** How many times the cue ball has hit another ball up to this frame. Only in the pool processor's CSV. */
+  hits?: number;
 }
 
 /** True if the object was found in this frame (the row isn't `-1,-1`). */
@@ -25,10 +31,15 @@ export function parseTrackCsv(text: string): TrackRow[] {
   for (const line of text.split(/\r?\n/)) {
     const parts = line.trim().split(',');
     if (parts.length < 3) continue;
-    const [seconds, x, y] = parts.map(Number);
+    const [seconds, x, y] = parts.slice(0, 3).map(Number);
     // skips a header line or anything else that isn't numeric
     if ([seconds, x, y].some((n) => Number.isNaN(n))) continue;
-    rows.push({ seconds, x, y });
+    const row: TrackRow = { seconds, x, y };
+    // the pool processor's fourth column: which half of the table the ball is in
+    if (parts.length >= 4 && parts[3] !== '') row.side = parts[3];
+    // the pool processor's fifth column: hits so far
+    if (parts.length >= 5 && parts[4] !== '' && !Number.isNaN(Number(parts[4]))) row.hits = Number(parts[4]);
+    rows.push(row);
   }
   return rows;
 }
@@ -99,6 +110,41 @@ export function summarizeTrack(rows: TrackRow[]): TrackSummary {
     trackedPercent: rows.length ? Math.round((matched / rows.length) * 100) : 0,
     duration: rows.length ? rows[rows.length - 1].seconds : 0,
   };
+}
+
+/** How much of the time the ball spent in each half of the table. */
+export interface SideSummary {
+  /** Share of frames in the top half, as a whole number from 0 to 100. */
+  topPercent: number;
+  /** Share of frames in the bottom half, as a whole number from 0 to 100. */
+  bottomPercent: number;
+}
+
+/**
+ * Works out what share of the time the ball was in the top and bottom halves of the table.
+ * Only frames where the side is known (`TOP` or `BOTTOM`) are counted.
+ *
+ * @returns the percentages, or `null` if the CSV has no side column (not from the pool processor)
+ */
+export function summarizeSides(rows: TrackRow[]): SideSummary | null {
+  const top = rows.filter((r) => r.side === 'TOP').length;
+  const bottom = rows.filter((r) => r.side === 'BOTTOM').length;
+  if (top + bottom === 0) return null;
+  const topPercent = Math.round((top / (top + bottom)) * 100);
+  return { topPercent, bottomPercent: 100 - topPercent };
+}
+
+/**
+ * How many times the cue ball hit another ball over the whole video: the hit count on the last row.
+ *
+ * @returns the number of hits, or `null` if the CSV has no hits column (not from the pool processor)
+ */
+export function totalHits(rows: TrackRow[]): number | null {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const hits = rows[i].hits;
+    if (hits !== undefined) return hits;
+  }
+  return null;
 }
 
 /**
