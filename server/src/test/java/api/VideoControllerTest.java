@@ -14,6 +14,7 @@ import java.nio.ShortBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.UUID;
 
 import org.bytedeco.ffmpeg.global.avcodec;
 import org.bytedeco.javacv.FFmpegFrameRecorder;
@@ -60,6 +61,12 @@ public class VideoControllerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private JobRepository jobs;
+
+    @Autowired
+    private JobProgressTracker progress;
 
     /**
      * Writes a small real mp4 into {@code videos/} so the video and thumbnail routes have something
@@ -236,6 +243,44 @@ public class VideoControllerTest {
         mvc.perform(get("/api/thumbnail/" + FAKE_VIDEO))
             .andExpect(status().isInternalServerError())
             .andExpect(jsonPath("$.error").value("Error generating thumbnail"));
+    }
+
+    // job progress for a real video
+
+    /**
+     * A running job has progress, based on how far its CSV has got through the video, until it finishes.
+     */
+    @Test
+    void runningJobHasProgress() throws Exception {
+        String id = UUID.randomUUID().toString();
+        Path csv = Path.of("target", id + ".csv");
+        // the test video is half a second long
+        Files.writeString(csv, "0.0,1,1,TOP,0\n0.25,1,1,TOP,0\n");
+        jobs.create(id, TEST_VIDEO, "FF0000", 100);
+        progress.start(id, TEST_VIDEO_PATH.toFile(), csv.toFile(), "FF0000", 100);
+        try {
+            // the video is read in the background
+            for (int i = 0; i < 100 && progress.find(id) == null; i++) {
+                Thread.sleep(100);
+            }
+            for (String url : new String[] {"/api/process/" + id + "/status", "/api/jobs/" + id}) {
+                mvc.perform(get(url))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.progress.percent").value(50))
+                    .andExpect(jsonPath("$.progress.secondsRemaining").isNumber())
+                    .andExpect(jsonPath("$.progress.jobsRunning").isNumber());
+            }
+            mvc.perform(get("/api/jobs"))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].progress.percent").value(50));
+
+            progress.finish(id);
+            jobs.updateStatus(id, JobStatus.DONE);
+            mvc.perform(get("/api/jobs/" + id))
+                .andExpect(jsonPath("$.progress").doesNotExist());
+        } finally {
+            progress.finish(id);
+            Files.deleteIfExists(csv);
+        }
     }
 
     // unknown routes

@@ -2,7 +2,10 @@ package api;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -282,6 +285,34 @@ public class JobControllerTest {
             .andExpect(jsonPath("$.error").value("Invalid job ID: not-a-job"));
     }
 
+    // GET /api/process/{jobId}/rows
+
+    @Test
+    void liveRowsReturnsNewRowsWhileProcessing() throws Exception {
+        String id = createJob(JobStatus.PROCESSING);
+        Path csv = Path.of("metadata", id + ".csv");
+        mvc.perform(get("/api/process/" + id + "/rows"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(""));
+        Files.writeString(csv, "0.0,1,2,TOP,0\n0.1,3,4,TOP,0\n0.2,5");
+        try {
+            mvc.perform(get("/api/process/" + id + "/rows").param("from", "14"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/csv"))
+                .andExpect(content().string("0.1,3,4,TOP,0\n"));
+        } finally {
+            Files.deleteIfExists(csv);
+        }
+    }
+
+    @Test
+    void liveRowsBadRequests() throws Exception {
+        String id = createJob(JobStatus.PROCESSING);
+        mvc.perform(get("/api/process/" + id + "/rows").param("from", "-1")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/process/not-a-job/rows")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/process/" + UUID.randomUUID() + "/rows")).andExpect(status().isNotFound());
+    }
+
     // GET /api/jobs
 
     /**
@@ -323,6 +354,32 @@ public class JobControllerTest {
     void getJobMalformedIdReturns400() throws Exception {
         mvc.perform(get("/api/jobs/not-a-job"))
             .andExpect(status().isBadRequest());
+    }
+
+    // DELETE /api/jobs/{jobId}
+
+    @Test
+    void deleteJobRemovesJobAndCsvButKeepsVideo() throws Exception {
+        String id = createJob(JobStatus.DONE);
+        String other = createJob(JobStatus.DONE);
+        Path csv = Path.of("metadata", id + ".csv");
+        Files.writeString(csv, "0.0,10,20");
+        mvc.perform(delete("/api/jobs/" + id)).andExpect(status().isNoContent());
+        assertFalse(Files.exists(csv));
+        assertTrue(Files.exists(TEST_VIDEO_PATH));
+        mvc.perform(get("/api/jobs/" + id)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/jobs/" + other)).andExpect(status().isOk());
+    }
+
+    @Test
+    void deleteJobWithoutCsv() throws Exception {
+        mvc.perform(delete("/api/jobs/" + createJob(JobStatus.ERROR))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteJobUnknownOrMalformedId() throws Exception {
+        mvc.perform(delete("/api/jobs/" + UUID.randomUUID())).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/jobs/not-a-job")).andExpect(status().isBadRequest());
     }
 
     // GET /api/result/{jobId}

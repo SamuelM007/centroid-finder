@@ -34,6 +34,10 @@ public class JobRepository {
         db.update("UPDATE jobs SET status = ? WHERE id = ?", status.value(), id);
     }
 
+    public void delete(String id) {
+        db.update("DELETE FROM jobs WHERE id = ?", id);
+    }
+
     public JobStatus findStatus(String id) {
         List<String> rows = db.queryForList("SELECT status FROM jobs WHERE id = ?", String.class, id);
         return rows.isEmpty() ? null : JobStatus.fromValue(rows.get(0));
