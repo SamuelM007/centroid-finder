@@ -11,6 +11,27 @@ import java.awt.image.BufferedImage;
 public class FeltFilter {
     // Felt must be found within this many pixels in each direction for a pixel to count as on the table
     private static final int MAX_FELT_DISTANCE = 40;
+    // A video counts as showing a pool table when at least this fraction of its first frame is felt
+    private static final double MIN_TABLE_FRACTION = 0.1;
+
+    /**
+     * Checks whether a frame shows a pool table. Videos without one (like the salamander video)
+     * shouldn't be filtered, because nothing in them is on felt.
+     *
+     * @param image the first frame of the video
+     * @return true if enough of the frame is green felt
+     */
+    public static boolean hasTable(BufferedImage image) {
+        long felt = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if (isFelt(image.getRGB(x, y))) {
+                    felt++;
+                }
+            }
+        }
+        return felt >= MIN_TABLE_FRACTION * image.getWidth() * image.getHeight();
+    }
 
     /**
      * Clears (sets to 0) every matching pixel in the binary image that isn't on the felt.

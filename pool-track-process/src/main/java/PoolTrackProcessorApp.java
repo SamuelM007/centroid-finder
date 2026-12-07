@@ -10,6 +10,11 @@ import javax.imageio.ImageIO;
  * except the groups come from FeltImageGroupFinder, which only keeps matching pixels that are
  * on the table's felt. That stops the scoreboard, TV logo and pockets from being tracked.
  *
+ * If the first frame doesn't show a pool table (see FeltFilter.hasTable), the original
+ * BinarizingImageGroupFinder is used instead, so other videos can be tracked too. Their rows
+ * are only "seconds,x,y", because there are no table halves or balls to hit, and a centroid that
+ * jumps is never accepted, so the output is the same as VideoProcessorApp's.
+ *
  * This application takes four command-line arguments:
  * 1. The path to an input video file (for example, "pool.mp4").
  * 2. The path to the output CSV file (for example, "output.csv").
@@ -21,7 +26,7 @@ import javax.imageio.ImageIO;
  * BOTTOM, the half of the table the centroid is in (split at the middle pockets, see TableHalves).
  * Hits is how many times the cue ball has hit another ball so far (see CollisionCounter).
  * Like VideoProcessorApp, centroids that jump more than 50 pixels are written as -1,-1, but if
- * that keeps happening for more than 15 frames in a row, the new position is accepted.
+ * that keeps happening for more than 15 frames in a row on a pool table, the new position is accepted.
  * The first frame (after the felt filter) is also saved as "firstFrameBinarized.png".
  *
  * Usage:
@@ -30,6 +35,8 @@ import javax.imageio.ImageIO;
 public class PoolTrackProcessorApp {
     // After this many anomalies in a row, the ball is taken to really be at the new spot
     private static final int MAX_ANOMALIES_IN_A_ROW = 15;
+    // How often the CSV rows are saved to the file
+    private static final int FRAMES_PER_SAVE = 10;
 
     public static void main(String[] args) {
         if (args.length < 4) {
@@ -53,10 +60,6 @@ public class PoolTrackProcessorApp {
         ColorDistanceFinder distanceFinder = new EuclideanColorDistance();
         ImageBinarizer binarizer = new DistanceImageBinarizer(distanceFinder, targetColor, threshold);
 
-        // Same as VideoProcessorApp, but only groups on the felt are found
-        ImageGroupFinder groupFinder = new FeltImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
-        CentroidTracker tracker = new CentroidTracker(groupFinder);
-
         // Centroids that jump more than 50 pixels from the last good one are written as -1,-1
         AnomalyDetector anomalyDetector = new AnomalyDetector(50);
         // How many frames in a row have been anomalies
@@ -65,6 +68,8 @@ public class PoolTrackProcessorApp {
         try (VideoFrameReader reader = new VideoFrameReader(inputPath);
              PrintWriter writer = new PrintWriter(outputCsv)) {
             int frameCount = 0;
+            CentroidTracker tracker = null;
+            // Both stay null if the video has no pool table
             TableHalves tableHalves = null;
             CollisionCounter collisionCounter = null;
             TimestampedFrame frame;
@@ -72,14 +77,21 @@ public class PoolTrackProcessorApp {
                 BufferedImage image = frame.image();
                 double seconds = frame.seconds();
 
-                // The camera doesn't move, so the table is measured once, from the first frame
-                if (tableHalves == null || collisionCounter == null) {
-                    tableHalves = new TableHalves(image);
-                    collisionCounter = new CollisionCounter(image, distanceFinder, targetColor, threshold);
-                }
+                // The camera doesn't move, so the table is found and measured once, from the first frame
+                if (tracker == null) {
+                    int[][] binaryArray = binarizer.toBinaryArray(image);
+                    ImageGroupFinder groupFinder;
+                    if (FeltFilter.hasTable(image)) {
+                        // Same as VideoProcessorApp, but only groups on the felt are found
+                        groupFinder = new FeltImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
+                        tableHalves = new TableHalves(image);
+                        collisionCounter = new CollisionCounter(image, distanceFinder, targetColor, threshold);
+                        FeltFilter.keepOnlyFelt(image, binaryArray);
+                    } else {
+                        groupFinder = new BinarizingImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
+                    }
+                    tracker = new CentroidTracker(groupFinder);
 
-                if (frameCount == 0) {
-                    int[][] binaryArray = FeltFilter.keepOnlyFelt(image, binarizer.toBinaryArray(image));
                     BufferedImage binaryImage = binarizer.toBufferedImage(binaryArray);
 
                     ImageIO.write(binaryImage, "png", new File("firstFrameBinarized.png"));
@@ -91,7 +103,9 @@ public class PoolTrackProcessorApp {
                     // The original AnomalyDetector never lets go of its last good position, so if the
                     // ball really did move far (a fast shot or a cut in the video) every frame after is
                     // an anomaly. After MAX_ANOMALIES_IN_A_ROW frames, start a new detector from here
-                    if (anomaliesInARow > MAX_ANOMALIES_IN_A_ROW) {
+                    // (only for pool: without the felt filter, the new position is often something
+                    // in the background, so waiting for the object to come back works better)
+                    if (tableHalves != null && anomaliesInARow > MAX_ANOMALIES_IN_A_ROW) {
                         anomalyDetector = new AnomalyDetector(50);
                         anomalyDetector.isAnomaly(centroid);
                         anomaliesInARow = 0;
@@ -102,11 +116,17 @@ public class PoolTrackProcessorApp {
                     anomaliesInARow = 0;
                 }
 
-                int hits = collisionCounter.update(image, centroid);
-
-                writer.println(seconds + "," + centroid.x() + "," + centroid.y() + "," + tableHalves.sideOf(centroid) + "," + hits);
+                String row = seconds + "," + centroid.x() + "," + centroid.y();
+                if (tableHalves != null && collisionCounter != null) {
+                    row += "," + tableHalves.sideOf(centroid) + "," + collisionCounter.update(image, centroid);
+                }
+                writer.println(row);
 
                 frameCount++;
+                // Save the rows so far, so the server can show how far along the job is
+                if (frameCount % FRAMES_PER_SAVE == 0) {
+                    writer.flush();
+                }
             }
         } catch (Exception e) {
             System.err.println("Error processing video: " + inputPath);
