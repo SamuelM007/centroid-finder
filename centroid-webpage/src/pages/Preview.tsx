@@ -14,7 +14,7 @@ const FALLBACK_PRESETS = ['#660005', '#000000', '#E11D48', '#16A34A', '#2563EB']
 
 /**
  * The preview page at `/preview/:filename`. Shows the video's first frame next to a live
- * binarized version, lets the user tune the target color and threshold, and starts a
+ * binarized version (the video can be played too), lets the user tune the target color and threshold, and starts a
  * processing job with those settings.
  *
  * This page owns the color and threshold state and passes them down to
@@ -53,10 +53,11 @@ const Preview = () => {
       <section className="card stack" aria-labelledby="preview-heading">
         <div className="card__head">
           <h2 id="preview-heading">Preview</h2>
-          <span className="muted small">Updates live as you change the settings</span>
+          <span className="muted small">Updates live as you change the settings or play the video</span>
         </div>
         <FramePreview
           thumbnailUrl={api.thumbnailUrl(filename)}
+          videoUrl={api.videoUrl(filename)}
           color={color}
           threshold={threshold}
           onPickColor={setColor}

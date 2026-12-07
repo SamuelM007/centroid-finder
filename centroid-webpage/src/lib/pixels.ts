@@ -12,18 +12,22 @@ export interface Pixels {
 }
 
 /**
- * Reads every pixel of a loaded `<img>` by drawing it onto an off-screen canvas.
- * The image must be from the same origin, or the browser blocks reading its pixels.
+ * Reads every pixel of a loaded `<img>`, or of a `<video>`'s current frame, by drawing it onto
+ * an off-screen canvas. It must be from the same origin, or the browser blocks reading its pixels.
  *
- * @returns the pixels at the image's full size, or `null` if the browser can't make a 2D canvas
+ * @param source the image or video
+ * @param canvas a canvas to reuse, for reading many frames
+ * @returns the pixels at full size, or `null` if the browser can't make a 2D canvas
  */
-export function readImagePixels(img: HTMLImageElement): ImageData | null {
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
+export function readPixels(source: HTMLImageElement | HTMLVideoElement, canvas = document.createElement('canvas')): ImageData | null {
+  const isVideo = source instanceof HTMLVideoElement;
+  const width = isVideo ? source.videoWidth : source.naturalWidth;
+  const height = isVideo ? source.videoHeight : source.naturalHeight;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
-  ctx.drawImage(img, 0, 0);
+  ctx.drawImage(source, 0, 0, width, height);
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 

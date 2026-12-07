@@ -10,11 +10,26 @@ import { binarize, findConnectedGroups, findLargestCentroid, hexToInt, type Bina
 /** Felt must be found within this many pixels in each direction for a pixel to count as on the table. */
 const MAX_FELT_DISTANCE = 40;
 
+/** A video counts as showing a pool table when at least this fraction of its first frame is felt. */
+const MIN_TABLE_FRACTION = 0.1;
+
 /**
  * True if the pixel looks like green table felt. Same as `FeltFilter.isFelt` in Java.
  */
 export function isFelt(r: number, g: number, b: number): boolean {
   return g > 60 && g > r + 40 && g > b + 40;
+}
+
+/**
+ * True if a video's first frame shows a pool table. Same as `FeltFilter.hasTable` in Java: without
+ * a table, the processor doesn't use the felt filter and tracks the color anywhere in the frame.
+ *
+ * @param rgba the first frame's pixels (`ImageData.data`)
+ */
+export function hasTable(rgba: Uint8ClampedArray): boolean {
+  let felt = 0;
+  for (let p = 0; p < rgba.length; p += 4) if (isFelt(rgba[p], rgba[p + 1], rgba[p + 2])) felt++;
+  return felt >= MIN_TABLE_FRACTION * (rgba.length / 4);
 }
 
 /**
