@@ -1,6 +1,6 @@
 # Centroid Finder
 
-Track the cue ball through a pool or snooker video. Pick a video, choose the cue ball's color while watching a live black-and-white preview of the first frame, then process the whole video. The results page shows the ball's path over the video, how much of the time it spent in each half of the table, and how many times it hit another ball.
+Track the cue ball through a pool or snooker video, or any object with a distinct color (like a salamander) in other videos. Pick a video, choose the cue ball's color while watching a live black-and-white preview of the first frame, then process the whole video. The results page shows the ball's path over the video, how much of the time it spent in each half of the table, and how many times it hit another ball.
 
 ![Results page in the pool theme](docs/screenshots/results.png)
 
@@ -33,9 +33,14 @@ Each frame becomes one CSV row, `seconds,x,y,side,hits` (the file has no header 
 
 `side` is `TOP`, `BOTTOM` or `UNKNOWN`, and `hits` is the total so far. When the ball isn't found, the position is `-1,-1` and the side is `UNKNOWN`.
 
+### Videos without a pool table
+
+If less than 10% of the first frame is green felt, the tracker skips steps 2, 4 and 5 and follows the color anywhere in the frame, like the original version did for the salamander video. The CSV rows are then just `seconds,x,y`. The preview page uses the same rule.
+
 ### Limitations
 
-- The table must have **green felt**. Other videos, like the original salamander video, won't track.
+- The table must have **green felt**. Blue or red tables aren't recognized.
+- The **first frame must show the table**. If the video starts with something else, it's treated as a video without a table.
 - The **camera must stay still**, because the table is only measured in the first frame.
 - **Very fast shots can be missed.** If the ball moves more than 50 pixels between frames, it's recorded as not found for up to 15 frames, and hits during that gap aren't counted.
 
@@ -51,13 +56,16 @@ Each frame becomes one CSV row, `seconds,x,y,side,hits` (the file has no header 
 | **Job status**: checks `GET /api/process/{jobId}/status` every 2 seconds, then links to the CSV | [`hooks/useJobStatus.ts`](centroid-webpage/src/hooks/useJobStatus.ts) |
 | **Higher-order component**: `withData` handles fetching, loading, errors, retry and polling | [`hoc/withData.tsx`](centroid-webpage/src/hoc/withData.tsx) |
 | **Mock data** for working without the backend | [`mock/`](centroid-webpage/src/mock/) |
-| **Automated tests**: 101 frontend tests (Vitest + React Testing Library), plus JUnit tests for the processor and server | `*.test.ts(x)` files, [`processor/src/test/`](processor/src/test/java/), [`server/src/test/`](server/src/test/java/api/) |
+| **Automated tests**: 122 frontend tests (Vitest + React Testing Library), plus JUnit tests for the processor and server | `*.test.ts(x)` files, [`processor/src/test/`](processor/src/test/java/), [`server/src/test/`](server/src/test/java/api/) |
 
 ### Unique features
 
 - **Results page with the tracked path drawn over the video** (`/jobs/:jobId`). The video plays with the whole path and the current centroid drawn on top. A chart of x and y over time marks the frames with no match; click it to jump the video to that moment. There's also a CSV preview and a summary: frames, % tracked, % of time in each half of the table, and ball hits.
 - **Pool theme**: a switch in the header changes the site to green felt with a wooden rail. The centroid dot becomes an outline, so you can see the ball inside it. Your choice is remembered.
-- **Job history** (`/jobs`): every run saved in the server's SQLite database, with status filters. It refreshes itself while a job is still processing.
+- **Job history** (`/jobs`): every run saved in the server's SQLite database, with status filters. It refreshes itself while a job is still processing. Any job can be deleted, after an "Are you sure?" pop-up; deleting a running job stops it.
+- **Progress bar with time left**: shows how much of the video is done. The first estimate uses the video's file size, length and frame size, how many pixels match the color and threshold, and how many videos are being processed at once. After about 10 seconds it switches to the job's measured speed.
+- **Live view**: click **Watch live** while a job runs to see the video about a second behind the tracker, at the tracker's speed, with its real results drawn on top.
+- **Play the video while tuning**: on the preview page, play or drag through the video to check the color and threshold on later frames. Browsers show slightly different colors than Java, so the frames are corrected to match ([`lib/colorMatch.ts`](centroid-webpage/src/lib/colorMatch.ts)).
 - **Pick the color from the frame**: click the cue ball in the first frame to use its exact color (the average of the 5×5 pixels under the cursor).
 - **Suggested colors**: the swatches are the most common distinct colors in the first frame.
 - **Hints**: the preview warns when nothing matches, when too much of the frame matches, or when there's a lot of noise.
@@ -74,6 +82,7 @@ Each frame becomes one CSV row, `seconds,x,y,side,hits` (the file has no header 
 | `DfsBinaryGroupFinder.findConnectedGroups`: iterative DFS, 4-connected, integer-average centroid | `findConnectedGroups` |
 | `Group.compareTo` (sorted largest first: size, then x, then y) | `compareGroupsDescending` |
 | `CentroidTracker.findLargestCentroid`: `(-1, -1)` when nothing matched | `findLargestCentroid` |
+| `FeltFilter.hasTable`: is there a pool table in the first frame? | `hasTable` |
 | `FeltFilter.isFelt`, `FeltFilter.keepOnlyFelt`: keep only pixels on the table | `isFelt`, `keepOnlyFelt` |
 
 The only difference is the data shape: the browser gives pixels as one flat array (`index = y * width + x`) rather than `int[][]`. [`centroid.test.ts`](centroid-webpage/src/lib/centroid.test.ts) repeats the JUnit test cases with the same expected values.
@@ -153,8 +162,8 @@ The frontend waits for the server, so it takes about 10 seconds to open. If you 
 ### Track a video
 
 1. Open a video and click the cue ball in the first frame to pick its color. If that doesn't work well, try `F0FBC6` with a threshold of `60`.
-2. Adjust the threshold until the marker in the black-and-white image is on the cue ball.
-3. Click **Process Video with These Settings**, then open the results when it's done.
+2. Adjust the threshold until the marker in the black-and-white image is on the cue ball. Click **Play video** to check that it stays there.
+3. Click **Process Video with These Settings**, then click **Watch live**, or open the results when it's done.
 
 ### Frontend without the server (mock data)
 
@@ -165,7 +174,7 @@ npm run dev:mock
 
 A "Mock data" badge shows in the header. The mock backend ([`src/mock/mockApi.ts`](centroid-webpage/src/mock/mockApi.ts)) keeps jobs in memory: a new job shows "processing" for 4 seconds, then finishes with a real CSV the original processor made for the salamander video. To see the video play on the results page, copy the salamander video to `centroid-webpage/public/mock/ensantina.mp4`.
 
-The mock data is still the original salamander video. It has no green felt, so the preview page won't find anything to track, and the results page doesn't show table halves or ball hits.
+The mock data is the original salamander video, so the results page doesn't show table halves or ball hits.
 
 ## Testing
 
@@ -181,13 +190,14 @@ The tests use [Vitest](https://vitest.dev/) and [React Testing Library](https://
 | Test file | Covers |
 | --- | --- |
 | `lib/centroid.test.ts` | The Java port: color distance, binarizing (strict `>`), connectivity, centroids, ordering, `(-1, -1)` |
+| `lib/felt.test.ts` | Recognizing a pool table, and ignoring anything that isn't on it |
 | `lib/csv.test.ts`, `lib/palette.test.ts`, `lib/format.test.ts` | CSV parsing, gaps and summary numbers, suggested colors, date and time formatting |
 | `lib/pixels.test.ts`, `lib/previewHint.test.ts`, `lib/settings.test.ts` | Color picking from the frame, the preview hints, reading settings from the URL |
 | `hoc/withData.test.tsx` | The HOC: loading, data, error + Retry, polling |
 | `pages/VideoChooser.test.tsx` | Video list, links to `/preview/...`, statuses, filtering, error state |
 | `components/SettingsPanel.test.tsx` | Slider, hex field, color picker, swatches |
 | `components/JobPanel.test.tsx` | The POST URL and settings, status polling, CSV link, failures |
-| `pages/Jobs.test.tsx` | Job table and status filters |
+| `pages/Jobs.test.tsx` | Job table, status filters, deleting a job |
 | `pages/JobResults.test.tsx`, `components/JobStepper.test.tsx` | Results page: summary, CSV preview, links, processing / error / not found states, progress steps |
 | `components/ThemeSwitch.test.tsx`, `hooks/useTheme.test.tsx` | Switching themes and remembering the choice |
 | `App.test.tsx` | Routes: `/` → `/videos`, `/preview/:filename`, settings from the URL, 404 |
@@ -212,6 +222,7 @@ The server tests call every API route, including the error cases (missing params
 | Test file | Covers |
 | --- | --- |
 | `VideoControllerTest.java` | `/api/health`, `/api/videos`, `/api/video/{fileName}`, `/api/thumbnail/{fileName}`, unknown routes |
+| `JobProgressTrackerTest.java` | Time estimates, and reading a CSV while it's being written |
 | `JobControllerTest.java` | `/api/process/{fileName}`, `/api/process/{jobId}/status`, `/api/jobs`, `/api/jobs/{jobId}`, `/api/result/{jobId}` |
 
 Both the processor and server tests run on every pull request to `main` (see [`.github/workflows/run-tests.yml`](.github/workflows/run-tests.yml)).
@@ -239,10 +250,12 @@ Both the processor and server tests run on every pull request to `main` (see [`.
 | `GET /api/thumbnail/{filename}` | First frame as a JPEG |
 | `GET /api/video/{filename}` | The video file (supports seeking) |
 | `POST /api/process/{filename}?targetColor=RRGGBB&threshold=N` | `202 {"jobId": "..."}` |
-| `GET /api/process/{jobId}/status` | `{"status": "processing" \| "done" \| "error", "result": "/api/result/{jobId}"}` |
-| `GET /api/result/{jobId}` | The CSV, `seconds,x,y,side,hits` per frame |
-| `GET /api/jobs` | Every job, newest first: `id, fileName, targetColor, threshold, status, createdAt` |
+| `GET /api/process/{jobId}/status` | `{"status": "processing" \| "done" \| "error", "result": "/api/result/{jobId}"}`. While processing, also `"progress": {"percent", "secondsRemaining", "jobsRunning"}` |
+| `GET /api/process/{jobId}/rows?from=N` | The CSV rows written so far, skipping the first `N` characters |
+| `GET /api/result/{jobId}` | The CSV, `seconds,x,y,side,hits` per frame (`seconds,x,y` without a pool table) |
+| `GET /api/jobs` | Every job, newest first: `id, fileName, targetColor, threshold, status, createdAt`, plus `progress` while processing |
 | `GET /api/jobs/{jobId}` | One job |
+| `DELETE /api/jobs/{jobId}` | `204`. Deletes the job and its CSV (not the video), and stops it if it's running |
 
 ## Project structure
 
@@ -251,7 +264,7 @@ pool-track-process/   Java pool tracker: FeltFilter, TableHalves, CollisionCount
 processor/            original Java video processor (JavaCV), used by the pool tracker
 server/
   src/main/java/api/  ApiApplication, JobController, VideoController, JobRepository (SQLite),
-                      InputValidator, ApiExceptionHandler
+                      InputValidator, ApiExceptionHandler, JobProgressTracker, ProcessingEstimate, LiveCsv
   src/test/java/api/  MockMvc and validator tests
   videos/             input videos (not in git)
   metadata/           job output CSVs
@@ -260,13 +273,15 @@ centroid-webpage/
     api/              types, the real API client, and the switch between real and mock
     mock/             mock videos, jobs and a mock API
     lib/              centroid.ts and felt.ts (Java ports), plus plain helper functions: csv,
-                      drawing, pixels, palette, previewHint, settings, color, format, theme
+                      drawing, pixels, palette, previewHint, settings, color, format, theme,
+                      colorMatch, livePlayback
     hoc/              withData higher-order component
     hooks/            useJobStatus, useJob (poll a job), useTrackCsv (load a job's CSV),
-                      useTheme
-    components/       shared: Header, ThemeSwitch, VideoCard, StatusPill, StatusFilter, ColorChip
+                      useTheme, useLiveRows, usePreviewVideo
+    components/       shared: Header, ThemeSwitch, VideoCard, StatusPill, StatusFilter, ColorChip,
+                              ProgressBar, ConfirmDialog, DeleteJobDialog
                       preview page: FramePreview, FrameStats, SettingsPanel, JobPanel
-                      results page: JobHeader, JobStepper, TrackedVideo, ResultSummary,
+                      results page: JobHeader, JobStepper, LiveView, TrackedVideo, ResultSummary,
                                     PositionChartCard, PositionChart, CsvPreview
     pages/            VideoChooser, Preview, Jobs, JobResults
   public/mock/        mock thumbnail and CSV
