@@ -1,4 +1,4 @@
-import { summarizeSides, summarizeTrack, totalHits, type TrackRow } from '../lib/csv';
+import { summarizeSides, summarizeTrack, totalHits, totalShots, type TrackRow } from '../lib/csv';
 import { formatDuration } from '../lib/format';
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
  * The Summary card on the results page: frames, % tracked, frames with no match,
  * duration (see `summarizeTrack`), and the Download CSV button. For a pool processor CSV it
  * also shows how much of the time the ball was in each half of the table (see `summarizeSides`)
- * and how many times the cue ball hit another ball (see `totalHits`).
+ * how many times the cue ball hit another ball (see `totalHits`) and how many shots were played (see `totalShots`).
  */
 const ResultSummary = ({ rows, downloadUrl, downloadName }: Props) => {
   const summary = summarizeTrack(rows);
@@ -31,6 +31,10 @@ const ResultSummary = ({ rows, downloadUrl, downloadName }: Props) => {
   const hits = totalHits(rows);
   if (hits !== null) {
     stats.push(['Ball hits', String(hits)]);
+  }
+  const shots = totalShots(rows);
+  if (shots !== null) {
+    stats.push(['Shots', String(shots)]);
   }
 
   return (

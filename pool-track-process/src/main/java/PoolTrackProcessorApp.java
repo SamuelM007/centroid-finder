@@ -12,7 +12,7 @@ import javax.imageio.ImageIO;
  *
  * If the first frame doesn't show a pool table (see FeltFilter.hasTable), the original
  * BinarizingImageGroupFinder is used instead, so other videos can be tracked too. Their rows
- * are only "seconds,x,y", because there are no table halves or balls to hit, and a centroid that
+ * are only "seconds,x,y", because there are no table halves, balls to hit or shots, and a centroid that
  * jumps is never accepted, so the output is the same as VideoProcessorApp's.
  *
  * This application takes four command-line arguments:
@@ -21,10 +21,11 @@ import javax.imageio.ImageIO;
  * 3. A target hex color in the format RRGGBB (for example, "F0FBC6" for the cue ball).
  * 4. An integer threshold for binarization.
  *
- * For each frame, a CSV row "seconds,x,y,side,hits" is written with the centroid of the largest
- * group on the felt, or "seconds,-1,-1,UNKNOWN,hits" if no group is found. The side is TOP or
+ * For each frame, a CSV row "seconds,x,y,side,hits,shots" is written with the centroid of the largest
+ * group on the felt, or "seconds,-1,-1,UNKNOWN,hits,shots" if no group is found. The side is TOP or
  * BOTTOM, the half of the table the centroid is in (split at the middle pockets, see TableHalves).
  * Hits is how many times the cue ball has hit another ball so far (see CollisionCounter).
+ * Shots is how many shots have been played so far (see ShotCounter).
  * Like VideoProcessorApp, centroids that jump more than 50 pixels are written as -1,-1, but if
  * that keeps happening for more than 15 frames in a row on a pool table, the new position is accepted.
  * The first frame (after the felt filter) is also saved as "firstFrameBinarized.png".
@@ -69,9 +70,10 @@ public class PoolTrackProcessorApp {
              PrintWriter writer = new PrintWriter(outputCsv)) {
             int frameCount = 0;
             CentroidTracker tracker = null;
-            // Both stay null if the video has no pool table
+            // These stay null if the video has no pool table
             TableHalves tableHalves = null;
             CollisionCounter collisionCounter = null;
+            ShotCounter shotCounter = null;
             TimestampedFrame frame;
             while ((frame = reader.nextFrame()) != null) {
                 BufferedImage image = frame.image();
@@ -86,6 +88,7 @@ public class PoolTrackProcessorApp {
                         groupFinder = new FeltImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
                         tableHalves = new TableHalves(image);
                         collisionCounter = new CollisionCounter(image, distanceFinder, targetColor, threshold);
+                        shotCounter = new ShotCounter(image, distanceFinder, targetColor, threshold);
                         FeltFilter.keepOnlyFelt(image, binaryArray);
                     } else {
                         groupFinder = new BinarizingImageGroupFinder(binarizer, new DfsBinaryGroupFinder());
@@ -117,8 +120,9 @@ public class PoolTrackProcessorApp {
                 }
 
                 String row = seconds + "," + centroid.x() + "," + centroid.y();
-                if (tableHalves != null && collisionCounter != null) {
-                    row += "," + tableHalves.sideOf(centroid) + "," + collisionCounter.update(image, centroid);
+                if (tableHalves != null && collisionCounter != null && shotCounter != null) {
+                    row += "," + tableHalves.sideOf(centroid) + "," + collisionCounter.update(image, centroid)
+                         + "," + shotCounter.update(image, centroid);
                 }
                 writer.println(row);
 

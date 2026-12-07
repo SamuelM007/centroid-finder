@@ -67,7 +67,7 @@ export interface Api {
    * @param from how many characters of the CSV to skip (the ones already received)
    */
   getLiveRows(jobId: string, from: number): Promise<string>;
-  /** The text of a finished job's CSV (`seconds,x,y,side,hits` per frame). */
+  /** The text of a finished job's CSV (`seconds,x,y,side,hits,shots` per frame). */
   getResultCsv(jobId: string): Promise<string>;
   /**
    * Deletes a job and its results, stopping it first if it's still processing. The video is kept.

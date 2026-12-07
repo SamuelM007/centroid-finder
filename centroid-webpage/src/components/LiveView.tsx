@@ -87,7 +87,7 @@ const LiveView = ({ jobId, src }: Props) => {
       )}
       <div className="readout mono">
         {row
-          ? `t ${row.seconds.toFixed(1)}s · ${isMatch(row) ? `x ${row.x} · y ${row.y}` : 'no match in this frame'}${row.hits !== undefined ? ` · hits ${row.hits}` : ''}`
+          ? `t ${row.seconds.toFixed(1)}s · ${isMatch(row) ? `x ${row.x} · y ${row.y}` : 'no match in this frame'}${row.hits !== undefined ? ` · hits ${row.hits}` : ''}${row.shots !== undefined ? ` · shots ${row.shots}` : ''}`
           : 'Waiting for the first frames…'}
       </div>
     </div>

@@ -2,7 +2,7 @@
  * @file Reading and summarizing the processor's output CSV.
  * The processor writes one `seconds,x,y` row per frame, with `-1,-1` when nothing matched.
  * The pool processor adds a fourth column, `TOP`, `BOTTOM` or `UNKNOWN`: the half of the table the ball is in,
- * and a fifth: how many times the cue ball has hit another ball so far.
+ * a fifth: how many times the cue ball has hit another ball so far, and a sixth: how many shots have been played so far.
  */
 
 /** One frame of the tracking result. */
@@ -17,6 +17,8 @@ export interface TrackRow {
   side?: string;
   /** How many times the cue ball has hit another ball up to this frame. Only in the pool processor's CSV. */
   hits?: number;
+  /** How many shots have been played up to this frame. Only in the pool processor's CSV. */
+  shots?: number;
 }
 
 /** True if the object was found in this frame (the row isn't `-1,-1`). */
@@ -39,6 +41,8 @@ export function parseTrackCsv(text: string): TrackRow[] {
     if (parts.length >= 4 && parts[3] !== '') row.side = parts[3];
     // the pool processor's fifth column: hits so far
     if (parts.length >= 5 && parts[4] !== '' && !Number.isNaN(Number(parts[4]))) row.hits = Number(parts[4]);
+    // the pool processor's sixth column: shots so far
+    if (parts.length >= 6 && parts[5] !== '' && !Number.isNaN(Number(parts[5]))) row.shots = Number(parts[5]);
     rows.push(row);
   }
   return rows;
@@ -143,6 +147,19 @@ export function totalHits(rows: TrackRow[]): number | null {
   for (let i = rows.length - 1; i >= 0; i--) {
     const hits = rows[i].hits;
     if (hits !== undefined) return hits;
+  }
+  return null;
+}
+
+/**
+ * How many shots were played over the whole video: the shot count on the last row.
+ *
+ * @returns the number of shots, or `null` if the CSV has no shots column (not from the pool processor)
+ */
+export function totalShots(rows: TrackRow[]): number | null {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const shots = rows[i].shots;
+    if (shots !== undefined) return shots;
   }
   return null;
 }
