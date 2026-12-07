@@ -8,9 +8,9 @@ Stretch: Individual player possession. Would have to be able to track a player b
 
 Impossible: Live data tracker. Instead of handing the application a completed video, have it scan a live stream.
 
-Poal Tracker:
+Pool Tracker:
 
-Easy: Track what side the cue ball is on. Track the percantage of each side
+Easy: Track what side the cue ball is on. Track the percentage of each side
 
 Goal: Track how many times the cue ball hit a pool ball
 
