@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { api, usingMock } from '../api';
+import ThemeSwitch from './ThemeSwitch';
 
 /** The crosshair logo. Takes its line color from the surrounding text color. */
 export function Logo() {
@@ -14,7 +15,7 @@ export function Logo() {
 }
 
 /**
- * The bar at the top of every page: logo, Videos and Jobs links, and a badge showing
+ * The bar at the top of every page: logo, Videos and Jobs links, the theme switch, and a badge showing
  * whether the server is online (checked every 15 seconds), or "Mock data" in mock mode.
  */
 const Header = () => {
@@ -54,6 +55,7 @@ const Header = () => {
             Jobs
           </NavLink>
         </nav>
+        <ThemeSwitch />
         {usingMock ? (
           <span className="pill pill--processing">
             <span className="pill__dot" />

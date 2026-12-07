@@ -31,7 +31,7 @@ const PositionChartCard = (props: Props) => (
       </div>
     </div>
     <PositionChart {...props} />
-    <p className="muted small">Click the chart to jump the video to that moment. The dark line marks the current time.</p>
+    <p className="muted small">Click the chart to jump the video to that moment. The vertical line marks the current time.</p>
   </section>
 );
 

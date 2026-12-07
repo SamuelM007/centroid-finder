@@ -1,4 +1,5 @@
-/* Design tokens and base element styles. Component styles are in App.css. */
+/* Design tokens and base element styles. Component styles are in App.css.
+   Each theme is a set of tokens: :root is the default, [data-theme='pool'] replaces its colors. */
 
 :root {
   --bg: #f6f6f4;
@@ -11,7 +12,14 @@
   --accent: #c2410c;
   --accent-hover: #9a3412;
   --accent-bright: #f97316;
+  --on-accent: #ffffff; /* text on an --accent background */
+  --on-text: #ffffff; /* text on a --text background */
   --blue: #1d4ed8;
+  --subtle: #efefec; /* active nav link, thin divider lines */
+  --track: #e4e4e0; /* empty part of the progress bar */
+  --chart-gap: #ecece8;
+  --legend: #3f3f46;
+  --header-bg: var(--surface);
 
   --done-bg: #ecfdf3;
   --done-fg: #166534;
@@ -22,7 +30,11 @@
   --error-bg: #fef2f2;
   --error-fg: #991b1b;
   --error-dot: #dc2626;
+  --error-border: #fecaca;
+  --error-text: #7f1d1d;
+  --warn-bg: #fff7ed;
   --none-bg: #f1f1ee;
+  --none-dot: #a1a1aa;
 
   --sans: Inter, system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: 'Space Grotesk', Inter, system-ui, sans-serif;
@@ -35,6 +47,45 @@
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Pool theme: green felt page, wooden rail header, 1-ball yellow accent, chalk blue */
+:root[data-theme='pool'] {
+  --bg: #0b5640;
+  --surface: #07382a;
+  --surface-2: #0d4635;
+  --border: #1c6b51;
+  --border-strong: #3c8a6e;
+  --text: #f7f1e1;
+  --muted: #b9d3c6;
+  --accent: #f4c430;
+  --accent-hover: #ffd95e;
+  --accent-bright: #ffd95e;
+  --on-accent: #231a05;
+  --on-text: #07382a;
+  --blue: #8ecbf5;
+  --subtle: #15523f;
+  --track: #1a5a45;
+  --chart-gap: #15523f;
+  --legend: #d9e8df;
+  --header-bg: linear-gradient(#6b3a1c, #4a2611);
+
+  --done-bg: #14603a;
+  --done-fg: #d3fbe0;
+  --done-dot: #4ade80;
+  --processing-bg: #553a08;
+  --processing-fg: #fde8ae;
+  --processing-dot: #f4c430;
+  --error-bg: #5c1a1a;
+  --error-fg: #fecaca;
+  --error-dot: #f87171;
+  --error-border: #8f3030;
+  --error-text: #fee2e2;
+  --warn-bg: #553a08;
+  --none-bg: #15523f;
+  --none-dot: #9dbbad;
+
+  color-scheme: dark;
 }
 
 * {

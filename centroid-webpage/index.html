@@ -10,6 +10,15 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
+    <!-- Apply the saved theme before the page is drawn, so it doesn't flash the default one.
+         The key and values must match src/lib/theme.ts. -->
+    <script>
+      try {
+        if (localStorage.getItem('theme') === 'pool') document.documentElement.dataset.theme = 'pool';
+      } catch {
+        // storage is blocked: keep the default theme
+      }
+    </script>
     <title>Centroid Finder</title>
   </head>
   <body>
