@@ -56,10 +56,11 @@ If less than 10% of the first frame is green felt, the tracker skips steps 2, 4 
 | **Job status**: checks `GET /api/process/{jobId}/status` every 2 seconds, then links to the CSV | [`hooks/useJobStatus.ts`](centroid-webpage/src/hooks/useJobStatus.ts) |
 | **Higher-order component**: `withData` handles fetching, loading, errors, retry and polling | [`hoc/withData.tsx`](centroid-webpage/src/hoc/withData.tsx) |
 | **Mock data** for working without the backend | [`mock/`](centroid-webpage/src/mock/) |
-| **Automated tests**: 122 frontend tests (Vitest + React Testing Library), plus JUnit tests for the processor and server | `*.test.ts(x)` files, [`processor/src/test/`](processor/src/test/java/), [`server/src/test/`](server/src/test/java/api/) |
+| **Automated tests**: 127 frontend tests (Vitest + React Testing Library), plus JUnit tests for the processor and server | `*.test.ts(x)` files, [`processor/src/test/`](processor/src/test/java/), [`server/src/test/`](server/src/test/java/api/) |
 
 ### Unique features
 
+- **Upload videos** from the Videos page, with a progress bar and a Cancel button. The server checks that the file really is a video, and never replaces one with the same name. `.mp4`, `.mov`, `.avi`, `.mkv` and `.webm` files up to 2 GB work.
 - **Results page with the tracked path drawn over the video** (`/jobs/:jobId`). The video plays with the whole path and the current centroid drawn on top. A chart of x and y over time marks the frames with no match; click it to jump the video to that moment. There's also a CSV preview and a summary: frames, % tracked, % of time in each half of the table, and ball hits.
 - **Pool theme**: a switch in the header changes the site to green felt with a wooden rail. The centroid dot becomes an outline, so you can see the ball inside it. Your choice is remembered.
 - **Job history** (`/jobs`): every run saved in the server's SQLite database, with status filters. It refreshes itself while a job is still processing. Any job can be deleted, after an "Are you sure?" pop-up; deleting a running job stops it.
@@ -113,7 +114,7 @@ This creates `pool-track-process/target/pooltracker.jar`, which the server runs 
 
 ### 2. Start the server
 
-Videos go in `server/videos/`. `.mp4` files aren't in git, so copy in your own pool or snooker video:
+Videos are saved in `server/videos/`, which isn't in git. Add your own with the **Upload video** button once the site is running, or copy them in:
 
 ```bash
 mkdir -p server/videos
@@ -161,9 +162,10 @@ The frontend waits for the server, so it takes about 10 seconds to open. If you 
 
 ### Track a video
 
-1. Open a video and click the cue ball in the first frame to pick its color. If that doesn't work well, try `F0FBC6` with a threshold of `60`.
-2. Adjust the threshold until the marker in the black-and-white image is on the cue ball. Click **Play video** to check that it stays there.
-3. Click **Process Video with These Settings**, then click **Watch live**, or open the results when it's done.
+1. On the Videos page, click **Upload video** if your video isn't there yet.
+2. Open the video and click the cue ball in the first frame to pick its color. If that doesn't work well, try `F0FBC6` with a threshold of `60`.
+3. Adjust the threshold until the marker in the black-and-white image is on the cue ball. Click **Play video** to check that it stays there.
+4. Click **Process Video with These Settings**, then click **Watch live**, or open the results when it's done.
 
 ### Frontend without the server (mock data)
 
@@ -195,6 +197,7 @@ The tests use [Vitest](https://vitest.dev/) and [React Testing Library](https://
 | `lib/pixels.test.ts`, `lib/previewHint.test.ts`, `lib/settings.test.ts` | Color picking from the frame, the preview hints, reading settings from the URL |
 | `hoc/withData.test.tsx` | The HOC: loading, data, error + Retry, polling |
 | `pages/VideoChooser.test.tsx` | Video list, links to `/preview/...`, statuses, filtering, error state |
+| `components/VideoUpload.test.tsx` | Upload progress, canceling, refused files, server errors |
 | `components/SettingsPanel.test.tsx` | Slider, hex field, color picker, swatches |
 | `components/JobPanel.test.tsx` | The POST URL and settings, status polling, CSV link, failures |
 | `pages/Jobs.test.tsx` | Job table, status filters, deleting a job |
@@ -221,7 +224,7 @@ The server tests call every API route, including the error cases (missing params
 
 | Test file | Covers |
 | --- | --- |
-| `VideoControllerTest.java` | `/api/health`, `/api/videos`, `/api/video/{fileName}`, `/api/thumbnail/{fileName}`, unknown routes |
+| `VideoControllerTest.java` | `/api/health`, `/api/videos` (list and upload), `/api/video/{fileName}`, `/api/thumbnail/{fileName}`, unknown routes |
 | `JobProgressTrackerTest.java` | Time estimates, and reading a CSV while it's being written |
 | `JobControllerTest.java` | `/api/process/{fileName}`, `/api/process/{jobId}/status`, `/api/jobs`, `/api/jobs/{jobId}`, `/api/result/{jobId}` |
 
@@ -247,6 +250,7 @@ Both the processor and server tests run on every pull request to `main` (see [`.
 | --- | --- |
 | `GET /api/health` | `Server is Running!` |
 | `GET /api/videos` | `["snooker.mp4", ...]` |
+| `POST /api/videos` (form field `file`) | `201 {"fileName": "..."}`. `409` if the name is taken, `422` if it isn't a readable video |
 | `GET /api/thumbnail/{filename}` | First frame as a JPEG |
 | `GET /api/video/{filename}` | The video file (supports seeking) |
 | `POST /api/process/{filename}?targetColor=RRGGBB&threshold=N` | `202 {"jobId": "..."}` |
@@ -278,7 +282,7 @@ centroid-webpage/
     hoc/              withData higher-order component
     hooks/            useJobStatus, useJob (poll a job), useTrackCsv (load a job's CSV),
                       useTheme, useLiveRows, usePreviewVideo
-    components/       shared: Header, ThemeSwitch, VideoCard, StatusPill, StatusFilter, ColorChip,
+    components/       shared: Header, ThemeSwitch, VideoCard, VideoUpload, StatusPill, StatusFilter, ColorChip,
                               ProgressBar, ConfirmDialog, DeleteJobDialog
                       preview page: FramePreview, FrameStats, SettingsPanel, JobPanel
                       results page: JobHeader, JobStepper, LiveView, TrackedVideo, ResultSummary,
