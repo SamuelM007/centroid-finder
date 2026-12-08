@@ -4,9 +4,14 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import javax.imageio.ImageIO;
 
@@ -15,15 +20,19 @@ import org.bytedeco.javacv.Java2DFrameConverter;
 
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * REST routes for the videos stored in the server's {@code videos/} folder:
- * listing them, streaming a video, and getting its first frame as a thumbnail.
+ * listing them, uploading a new one, streaming a video, and getting its first frame as a thumbnail.
  */
 @RestController
 public class VideoController {
@@ -68,6 +77,66 @@ public ResponseEntity<?> getAllVideos(){
         }
     }
     return ResponseEntity.ok(names);
+}
+
+/**
+ * Saves an uploaded video in the {@code videos/} folder. Handles {@code POST /api/videos}.
+ * An existing video is never replaced, because past jobs still use it.
+ *
+ * @param upload the video, sent as the form field {@code file}
+ * @return 201 with the {@code fileName}, 400 if the file or its name is invalid, 409 if there's
+ *         already a video with that name, 422 if it can't be read as a video, or 500 if it can't be saved
+ */
+@PostMapping("/api/videos")
+public ResponseEntity<?> uploadVideo(@RequestParam("file") MultipartFile upload){
+    String fileName = upload.getOriginalFilename();
+    Path target;
+    try {
+        target = InputValidator.requireVideoFile(fileName).toPath();
+    } catch (InvalidPathException e) {
+        // a character this computer doesn't allow in file names, like ':' on Windows
+        throw new InvalidInputException("Invalid video file name: " + fileName);
+    }
+    if (Files.exists(target)) {
+        return alreadyExists(fileName);
+    }
+
+    // saved under a temporary name first, so the video isn't listed until it's complete and checked
+    Path temp = target.resolveSibling("upload-" + UUID.randomUUID() + ".part");
+    try {
+        Files.createDirectories(target.getParent());
+        upload.transferTo(temp.toFile());
+        if (!hasVideoFrames(temp.toFile())) {
+            return ResponseEntity.unprocessableEntity()
+                .body(Map.of("error", fileName + " can't be read as a video."));
+        }
+        // fails instead of replacing a video with the same name
+        Files.move(temp, target);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("fileName", fileName));
+    } catch (FileAlreadyExistsException e) {
+        return alreadyExists(fileName);
+    } catch (IOException e) {
+        return ResponseEntity.internalServerError()
+            .body(Map.of("error", "Error saving the video"));
+    } finally {
+        // already gone if the upload worked
+        temp.toFile().delete();
+    }
+}
+
+private static ResponseEntity<?> alreadyExists(String fileName) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(Map.of("error", "There is already a video named " + fileName + ". Rename the file and try again."));
+}
+
+/** True if at least one frame can be read from the file. */
+private static boolean hasVideoFrames(File file) {
+    try (FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(file)) {
+        grabber.start();
+        return grabber.grabImage() != null;
+    } catch (IOException e) {
+        return false;
+    }
 }
 
 /**

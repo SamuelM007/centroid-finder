@@ -28,6 +28,7 @@ target/
 
 # Videos (do not commit)
 *.mp4
+server/videos/
 
 # SQLite database
 *.db

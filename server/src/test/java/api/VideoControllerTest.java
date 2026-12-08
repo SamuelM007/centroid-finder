@@ -2,7 +2,11 @@ package api;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -26,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -156,6 +161,68 @@ public class VideoControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", not(hasItem("junit-notes.txt"))))
             .andExpect(jsonPath("$", not(hasItem("junit-folder.mp4"))));
+    }
+
+    // POST /api/videos
+
+    private static MockMultipartFile upload(String fileName, byte[] bytes) {
+        return new MockMultipartFile("file", fileName, "video/mp4", bytes);
+    }
+
+    /** No half-finished uploads are left in {@code videos/}. */
+    private static void assertNoTempFiles() {
+        assertEquals(0, Path.of("videos").toFile().list((dir, name) -> name.endsWith(".part")).length);
+    }
+
+    @Test
+    void uploadVideoSavesAndListsIt() throws Exception {
+        String name = "junit uploaded.mp4";
+        byte[] bytes = Files.readAllBytes(TEST_VIDEO_PATH);
+        try {
+            mvc.perform(multipart("/api/videos").file(upload(name, bytes)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fileName").value(name));
+            assertArrayEquals(bytes, Files.readAllBytes(Path.of("videos", name)));
+            mvc.perform(get("/api/videos")).andExpect(jsonPath("$", hasItem(name)));
+            assertNoTempFiles();
+        } finally {
+            Files.deleteIfExists(Path.of("videos", name));
+        }
+    }
+
+    @Test
+    void uploadVideoNeverReplacesAnExistingOne() throws Exception {
+        mvc.perform(multipart("/api/videos").file(upload(FAKE_VIDEO, Files.readAllBytes(TEST_VIDEO_PATH))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").isNotEmpty());
+        assertEquals("not a real video", Files.readString(FAKE_VIDEO_PATH));
+    }
+
+    @Test
+    void uploadVideoThatIsNotAVideoReturns422() throws Exception {
+        for (byte[] bytes : new byte[][] {"not a video".getBytes(), {}, Files.readAllBytes(EMPTY_VIDEO_PATH)}) {
+            mvc.perform(multipart("/api/videos").file(upload("junit-bad.mp4", bytes)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("junit-bad.mp4 can't be read as a video."));
+        }
+        assertFalse(Files.exists(Path.of("videos", "junit-bad.mp4")));
+        assertNoTempFiles();
+    }
+
+    @Test
+    void uploadVideoInvalidNameReturns400() throws Exception {
+        for (String name : new String[] {"notes.txt", "../evil.mp4", "..\\evil.mp4", ""}) {
+            mvc.perform(multipart("/api/videos").file(upload(name, new byte[] {1})))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Invalid video file name: " + name));
+        }
+    }
+
+    @Test
+    void uploadVideoWithoutAFileReturns400() throws Exception {
+        mvc.perform(multipart("/api/videos"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error").value("No file was sent."));
     }
 
     // GET /api/video/{fileName}
