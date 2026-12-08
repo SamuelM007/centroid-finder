@@ -49,6 +49,14 @@ export interface JobStatusResponse {
 export interface Api {
   /** File names of the available videos. */
   getVideos(): Promise<string[]>;
+  /**
+   * Uploads a video to the server's `videos/` folder.
+   * @param onProgress called with how much has been sent, 0–100
+   * @param signal cancels the upload when aborted
+   * @returns the video's file name on the server
+   * @throws Error with the server's message if it was refused, or if it was canceled
+   */
+  uploadVideo(file: File, onProgress: (percent: number) => void, signal: AbortSignal): Promise<string>;
   /** Every job, newest first. */
   getJobs(): Promise<Job[]>;
   /** One job, or `null` if there's no job with this ID. */

@@ -22,6 +22,34 @@ async function getJson<T>(url: string): Promise<T> {
 export const realApi: Api = {
   getVideos: () => getJson<string[]>('/api/videos'),
 
+  // XMLHttpRequest instead of fetch, because fetch can't report upload progress
+  uploadVideo: (file, onProgress, signal) =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/videos');
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress(Math.floor((e.loaded / e.total) * 100));
+      };
+      xhr.onload = () => {
+        // the server sends {"fileName"} on success and {"error"} on failure
+        let body: { fileName?: string; error?: string } = {};
+        try {
+          body = JSON.parse(xhr.responseText) as typeof body;
+        } catch {
+          // not JSON, e.g. the proxy's error page: use the status below
+        }
+        if (xhr.status === 201 && body.fileName) resolve(body.fileName);
+        else reject(new Error(`Upload failed: ${body.error ?? `server returned ${xhr.status}`}`));
+      };
+      xhr.onerror = () => reject(new Error("Upload failed: couldn't reach the server."));
+      xhr.onabort = () => reject(new Error('Upload canceled'));
+      signal.addEventListener('abort', () => xhr.abort());
+
+      const form = new FormData();
+      form.append('file', file);
+      xhr.send(form);
+    }),
+
   getJobs: () => getJson<Job[]>('/api/jobs'),
 
   async getJob(jobId) {

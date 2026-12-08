@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import VideoCard from '../components/VideoCard';
+import VideoUpload from '../components/VideoUpload';
 import { withData, type WithDataProps } from '../hoc/withData';
 import { api, type Job, type JobStatus } from '../api';
 
@@ -38,7 +39,7 @@ function VideoGrid({ data, filter }: GridProps) {
   if (data.videos.length === 0) {
     return (
       <div className="notice">
-        No videos yet. Add video files to the backend's <code>videos/</code> folder and refresh.
+        No videos yet. Click “Upload video” to add one.
       </div>
     );
   }
@@ -63,14 +64,15 @@ const VideoGridWithData = withData<ChooserData, { filter: string }>(VideoGrid, l
 });
 
 /**
- * The Video Chooser page at `/videos`: a filter box and a grid of every video on the
+ * The Video Chooser page at `/videos`: an upload button, a filter box and a grid of every video on the
  * server. Clicking a video opens its preview page.
  */
 const VideoChooser = () => {
   const [filter, setFilter] = useState('');
+  const [uploads, setUploads] = useState(0);
   return (
     <main className="page">
-      <div className="page-head">
+      <div className="page-head page-head--videos">
         <div className="page-head__text">
           <h1>Videos</h1>
           <p className="muted">Pick a video to choose a target color and track its centroid frame by frame.</p>
@@ -79,8 +81,10 @@ const VideoChooser = () => {
           <label htmlFor="filter">Filter videos</label>
           <input id="filter" type="search" placeholder="Search by file name" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
+        <VideoUpload onUploaded={() => setUploads((n) => n + 1)} />
       </div>
-      <VideoGridWithData filter={filter} />
+      {/* a new key loads the list again, so it includes the uploaded video */}
+      <VideoGridWithData key={uploads} filter={filter} />
     </main>
   );
 };

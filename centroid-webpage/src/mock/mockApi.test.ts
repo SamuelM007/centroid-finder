@@ -35,6 +35,13 @@ describe('mock API', () => {
     expect(jobs[0]).toMatchObject({ id: jobId, fileName: 'ensantina.mp4', targetColor: '660005', threshold: 67, status: 'done' });
   });
 
+  it('adds an uploaded video to the list', async () => {
+    const upload = mockApi.uploadVideo(new File(['video'], 'new.mp4'), () => {}, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await upload).toBe('new.mp4');
+    expect(await run(mockApi.getVideos())).toEqual([...mockVideoList, 'new.mp4']);
+  });
+
   it('rejects a video that does not exist', async () => {
     await expect(mockApi.startProcessing('missing.mp4', '000000', 10)).rejects.toThrow('Video not found');
   });

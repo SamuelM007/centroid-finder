@@ -28,6 +28,25 @@
   overflow-wrap: anywhere;
 }
 
+/* keeps the filter and upload button together on the right */
+.page-head--videos .page-head__text {
+  flex: 1 1 320px;
+}
+
+.upload-status {
+  flex-basis: 100%;
+}
+
+.upload-status__progress {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.upload-status__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .two-col {
   display: flex;
   flex-wrap: wrap;

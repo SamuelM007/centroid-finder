@@ -23,8 +23,12 @@ const nowUtc = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 /** The mock "database": copies of the starting jobs, newest first. */
 let jobs: Job[] = mockJobs.map((j) => ({ ...j }));
 
-/** Puts the jobs back to the starting mock data, so each test starts the same. */
+/** The mock `videos/` folder. Uploads only add the name, so they show the sample video. */
+let videos = [...mockVideoList];
+
+/** Puts the jobs and videos back to the starting mock data, so each test starts the same. */
 export function resetMockJobs() {
+  videos = [...mockVideoList];
   jobs = mockJobs.map((j) => ({ ...j }));
 }
 
@@ -53,7 +57,18 @@ const findJob = (id: string) => jobs.find((j) => j.id === id);
  * Returns copies of jobs, so callers can't change the mock data by accident.
  */
 export const mockApi: Api = {
-  getVideos: () => delay([...mockVideoList]),
+  getVideos: () => delay([...videos]),
+
+  async uploadVideo(file, onProgress, signal) {
+    for (let percent = 0; percent <= 100; percent += 20) {
+      onProgress(percent);
+      await delay(null);
+      if (signal.aborted) throw new Error('Upload canceled');
+    }
+    if (videos.includes(file.name)) throw new Error(`Upload failed: There is already a video named ${file.name}.`);
+    videos = [...videos, file.name];
+    return file.name;
+  },
 
   getJobs: () => delay(jobs.map(copyJob)),
 
@@ -63,7 +78,7 @@ export const mockApi: Api = {
   },
 
   async startProcessing(fileName, targetColor, threshold) {
-    if (!mockVideoList.includes(fileName)) throw new Error(`Video not found: ${fileName}`);
+    if (!videos.includes(fileName)) throw new Error(`Video not found: ${fileName}`);
     const job: Job = {
       id: crypto.randomUUID(),
       fileName,
